@@ -202,9 +202,11 @@ export default function SearchScreen() {
       }
     }
     // Open the filter panel immediately when arriving via the home "Advanced
-    // Search" link.
+    // Search" link. Clear the flag once used: this effect runs again on later
+    // renders, and would otherwise reopen the panel every time it is closed.
     if (params.openFilters) {
       setFiltersVisible(true);
+      router.setParams({ openFilters: '' });
     }
   }, [params]);
 
