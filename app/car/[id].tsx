@@ -52,7 +52,6 @@ const GET_CAR = gql`
       viewCount
       favoriteCount
       contactPhone
-      contactEmail
       allowTestDrive
       acceptsTradeIn
       priceNegotiable
@@ -177,7 +176,7 @@ export default function CarDetailScreen() {
                     .replace('{year}', car.year)
                     .replace('{make}', car.make)
                     .replace('{model}', car.model)
-                    .replace('{price}', formatPrice(car.price)) + `\nhttps://carmarket365.com/cars/${id}`,
+                    .replace('{price}', formatPrice(car.price)) + `\nhttps://www.carmarket365.com/cars/${id}`,
                 });
               }
             }}
@@ -197,7 +196,7 @@ export default function CarDetailScreen() {
   }, []);
 
   const handleCopyLink = useCallback(async () => {
-    await Clipboard.setStringAsync(`https://carmarket365.com/cars/${id}`);
+    await Clipboard.setStringAsync(`https://www.carmarket365.com/cars/${id}`);
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 2000);
   }, [id]);
@@ -341,22 +340,13 @@ export default function CarDetailScreen() {
                 <Text style={styles.messagePrimaryButtonText}>{t.messages.messageSeller}</Text>
               </Pressable>
             )}
-            {car.contactEmail && (
-              <Pressable
-                style={styles.messageButton}
-                onPress={() => car.contactEmail && Linking.openURL(`mailto:${car.contactEmail}`)}
-              >
-                <Ionicons name="mail-outline" size={18} color={COLORS.text} />
-                <Text style={styles.messageButtonText}>{t.carDetail.emailSeller}</Text>
-              </Pressable>
-            )}
           </View>
 
           {/* Social Share */}
           <View style={styles.shareRow}>
             <Pressable
               style={[styles.socialBtn, { backgroundColor: COLORS.facebook }]}
-              onPress={() => Linking.openURL(`https://www.facebook.com/sharer/sharer.php?u=https://carmarket365.com/cars/${id}`)}
+              onPress={() => Linking.openURL(`https://www.facebook.com/sharer/sharer.php?u=https://www.carmarket365.com/cars/${id}`)}
             >
               <Ionicons name="logo-facebook" size={18} color={COLORS.white} />
             </Pressable>
@@ -364,7 +354,7 @@ export default function CarDetailScreen() {
               style={[styles.socialBtn, { backgroundColor: COLORS.black }]}
               onPress={() => {
                 Share.share({
-                  message: `${car.year} ${car.make} ${car.model} - ${formatPrice(car.price)} https://carmarket365.com/cars/${id}`,
+                  message: `${car.year} ${car.make} ${car.model} - ${formatPrice(car.price)} https://www.carmarket365.com/cars/${id}`,
                 });
               }}
             >
@@ -746,18 +736,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   messagePrimaryButtonText: { color: COLORS.white, fontSize: FONT_SIZE.md, fontWeight: '700' },
-  messageButton: {
-    backgroundColor: COLORS.white,
-    borderRadius: BORDER_RADIUS.full,
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: COLORS.borderZinc,
-  },
-  messageButtonText: { color: COLORS.text, fontSize: FONT_SIZE.md, fontWeight: '500' },
 
   shareRow: {
     flexDirection: 'row',
