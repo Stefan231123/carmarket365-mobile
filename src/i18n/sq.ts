@@ -490,11 +490,11 @@ export const sq: MobileTranslations = {
     conditions: {
       new: 'E re',
       likeNew: 'Si e re',
-      excellent: 'Të shkëlqyer',
-      veryGood: 'Shumë të mira',
-      good: 'Të mira',
-      fair: 'Të pranueshme',
-      poor: 'Të dobëta',
+      excellent: 'E shkëlqyer',
+      veryGood: 'Shumë e mirë',
+      good: 'E mirë',
+      fair: 'E pranueshme',
+      poor: 'E dobët',
       damaged: 'E dëmtuar',
     },
     vehicleTypes: {
