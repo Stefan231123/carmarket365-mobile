@@ -149,6 +149,8 @@ export default function EditListingScreen() {
   }, [data]);
 
   const updateForm = (field: keyof EditFormData, value: string | boolean | string[]) => {
+    // Digits only, so "128.000" or "128,000" isn't read as 128 on submit.
+    if (field === 'mileage' && typeof value === 'string') value = value.replace(/\D/g, '');
     setForm((f) => ({ ...f, [field]: value }));
   };
 
@@ -338,7 +340,7 @@ export default function EditListingScreen() {
   };
 
   const renderInput = (label: string, field: keyof EditFormData, opts?: {
-    placeholder?: string; keyboardType?: 'default' | 'numeric' | 'email-address' | 'phone-pad';
+    placeholder?: string; keyboardType?: 'default' | 'numeric' | 'number-pad' | 'email-address' | 'phone-pad';
     multiline?: boolean;
   }) => (
     <View style={styles.inputGroup}>
@@ -386,7 +388,7 @@ export default function EditListingScreen() {
           {renderInput(t.post.variant, 'variant', { placeholder: t.post.variantPlaceholder })}
           {renderInput(t.post.year, 'year', { placeholder: '2020', keyboardType: 'numeric' })}
           {renderInput(t.post.price, 'price', { placeholder: '15000', keyboardType: 'numeric' })}
-          {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'numeric' })}
+          {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'number-pad' })}
           {renderPickerButton(t.post.condition, 'condition', t.post.selectCondition)}
           {renderPickerButton(t.post.vehicleType, 'vehicleType', t.post.selectType)}
         </View>

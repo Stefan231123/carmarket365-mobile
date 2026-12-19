@@ -29,7 +29,6 @@ const YEAR_OPTIONS = (() => {
   for (let y = current + 1; y >= 1990; y--) years.push(y);
   return years;
 })();
-const MILEAGE_OPTIONS = ['0', '10000', '25000', '50000', '75000', '100000', '150000', '200000', '250000', '300000'];
 const POWER_OPTIONS = ['50', '75', '100', '150', '200', '250', '300', '400', '500'];
 const ENGINE_SIZE_OPTIONS = ['800', '1000', '1200', '1400', '1600', '1800', '2000', '2500', '3000', '4000', '5000'];
 const DOOR_OPTIONS = ['2', '3', '4', '5'];
@@ -117,6 +116,8 @@ export default function PostCarScreen() {
   const [uploadProgress, setUploadProgress] = useState<string>('');
 
   const updateForm = (field: keyof CarFormData, value: string | boolean | string[]) => {
+    // Digits only, so "128.000" or "128,000" isn't read as 128 on submit.
+    if (field === 'mileage' && typeof value === 'string') value = value.replace(/\D/g, '');
     setForm((f) => {
       // When vehicle type changes between car/motorcycle/truck modes,
       // reset make and model so stale brands are not carried over
@@ -333,7 +334,6 @@ export default function PostCarScreen() {
         .filter((v) => v !== DrivetrainType.FOUR_WD)
         .map((v) => ({ label: translateEnum('drivetrains', v, t.enums), value: v }));
       case 'year': return YEAR_OPTIONS.map((y) => ({ label: String(y), value: String(y) }));
-      case 'mileage': return MILEAGE_OPTIONS.map((v) => ({ label: `${Number(v).toLocaleString()} km`, value: v }));
       case 'horsePower': return POWER_OPTIONS.map((v) => ({ label: `${v} HP`, value: v }));
       case 'engineSize': return ENGINE_SIZE_OPTIONS.map((v) => ({ label: `${(Number(v) / 1000).toFixed(1)} L`, value: v }));
       case 'doors': return DOOR_OPTIONS.map((v) => ({ label: v, value: v }));
@@ -352,9 +352,9 @@ export default function PostCarScreen() {
       transmission: 'transmissions', drivetrain: 'drivetrains',
     };
     const cat = enumMap[field];
-    // For preset-value pickers (mileage, engineSize, horsePower, seats, color)
+    // For preset-value pickers (engineSize, horsePower, seats, color)
     // the stored value is the raw number/key but the *display* uses the
-    // formatted option label ("50,000 km", "2.0 L", etc.). Re-derive from
+    // formatted option label ("2.0 L", "150 HP", etc.). Re-derive from
     // the option list for this field so what the user sees matches what
     // they picked.
     const raw = form[field] ? String(form[field]) : '';
@@ -388,7 +388,7 @@ export default function PostCarScreen() {
   };
 
   const renderInput = (label: string, field: keyof CarFormData, opts?: {
-    placeholder?: string; keyboardType?: 'default' | 'numeric' | 'email-address' | 'phone-pad';
+    placeholder?: string; keyboardType?: 'default' | 'numeric' | 'number-pad' | 'email-address' | 'phone-pad';
     multiline?: boolean; required?: boolean;
   }) => (
     <View style={styles.inputGroup}>
@@ -454,7 +454,7 @@ export default function PostCarScreen() {
             {renderInput(t.post.variant, 'variant', { placeholder: t.post.variantPlaceholder })}
             {renderPickerButton(t.post.year + ' *', 'year', '2020')}
             {renderInput(t.post.price, 'price', { placeholder: '15000', keyboardType: 'numeric', required: true })}
-            {renderPickerButton(t.post.mileage, 'mileage', '50,000 km')}
+            {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'number-pad' })}
             {renderPickerButton(t.post.condition + ' *', 'condition', t.post.selectCondition)}
             {renderPickerButton(t.post.vehicleType + ' *', 'vehicleType', t.post.selectType)}
           </View>
@@ -601,7 +601,7 @@ export default function PostCarScreen() {
                 const pickerTitleMap: Record<string, string> = {
                   make: t.post.make, model: t.post.model, vehicleType: t.post.vehicleType, condition: t.post.condition,
                   fuelType: t.post.fuelType, transmission: t.post.transmission, drivetrain: t.post.drivetrain,
-                  year: t.post.year, mileage: t.post.mileage, horsePower: t.post.horsepower,
+                  year: t.post.year, horsePower: t.post.horsepower,
                   engineSize: t.post.engineSize, color: t.post.color, interiorColor: t.post.interiorColor,
                   doors: t.post.doors, seats: t.post.seats, city: t.post.city,
                 };
