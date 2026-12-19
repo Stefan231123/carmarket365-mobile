@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || undefined;
@@ -14,6 +15,7 @@ GoogleSignin.configure({ webClientId, iosClientId });
 
 export function useGoogleAuth() {
   const { socialLogin } = useAuth();
+  const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
@@ -37,23 +39,25 @@ export function useGoogleAuth() {
       email = response.data.user.email;
       name = response.data.user.name ?? undefined;
       if (!idToken) {
-        Alert.alert('Error', 'Google sign-in did not return an ID token. Please try again.');
+        Alert.alert(t.common.error, t.auth.signInFailed);
         return;
       }
     } catch {
-      Alert.alert('Error', 'Google sign-in failed. Please try again.');
+      Alert.alert(t.common.error, t.auth.signInFailed);
       setIsLoading(false);
       return;
     }
 
     try {
       await socialLogin('google', idToken, email, name);
-    } catch {
-      Alert.alert('Error', 'Something went wrong during sign-in. Please try again.');
+    } catch (err: any) {
+      // Include the server's reason so a failed sign-in can be diagnosed from a screenshot.
+      const reason = typeof err?.message === 'string' && err.message ? `\n\n${err.message}` : '';
+      Alert.alert(t.common.error, `${t.auth.signInFailed}${reason}`);
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, socialLogin]);
+  }, [isLoading, socialLogin, t]);
 
   return {
     promptAsync,

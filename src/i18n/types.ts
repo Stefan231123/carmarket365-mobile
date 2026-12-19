@@ -30,6 +30,8 @@ export interface MobileTranslations {
     required: string;
     edit: string;
     retry: string;
+    crashTitle: string;
+    crashMessage: string;
     locationPermission: string;
     locationPermissionMessage: string;
     locationError: string;
@@ -410,6 +412,7 @@ export interface MobileTranslations {
     registrationFailed: string;
     accountExists: string;
     somethingWentWrong: string;
+    signInFailed: string;
     passwordPlaceholderRegister: string;
     repeatPassword: string;
     continueWithGoogle: string;
