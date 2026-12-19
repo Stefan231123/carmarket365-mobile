@@ -72,7 +72,7 @@ export default function TabLayout() {
           }}
         />
         {/* Hidden: the search/browse screen is now the first "Browse" tab (index). */}
-        <Tabs.Screen name="search" options={{ href: null }} />
+        <Tabs.Screen name="search" options={{ href: null, headerTitle: t.tabs.search }} />
         <Tabs.Screen
           name="saved"
           options={{
