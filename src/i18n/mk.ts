@@ -51,7 +51,7 @@ export const mk: MobileTranslations = {
     opener: 'Здраво, дали е сè уште достапно?',
     empty: 'Сè уште нема разговори. Пишете му на продавач од оглас за да започнете.',
     typeMessage: 'Напишете порака…',
-    messageSeller: 'Пораки на CarMarket365',
+    messageSeller: 'Порака на CarMarket365',
     you: 'Вие',
     loginRequired: 'Најавете се за да пишувате на продавачите.',
     newMessage: 'Нова порака',
