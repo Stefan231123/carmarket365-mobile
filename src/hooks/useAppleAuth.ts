@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Alert, Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 /**
  * Sign in with Apple -- required alongside Google Sign-In per App Store
@@ -11,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
  */
 export function useAppleAuth() {
   const { socialLogin } = useAuth();
+  const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
   const [isAvailable, setIsAvailable] = useState(false);
 
@@ -42,25 +44,30 @@ export function useAppleAuth() {
         : undefined;
 
       if (!identityToken) {
-        Alert.alert('Error', 'Apple sign-in did not return an identity token. Please try again.');
+        Alert.alert(t.common.error, t.auth.signInFailed);
         setIsLoading(false);
         return;
       }
     } catch (err: any) {
       if (err?.code === 'ERR_REQUEST_CANCELED') { setIsLoading(false); return; } // user cancelled
-      Alert.alert('Error', 'Apple sign-in failed. Please try again.');
+      // Show Apple's own error code: tells a device/Developer-account problem
+      // (fails here, before our server) apart from a server-side rejection.
+      const code = err?.code ? `\n\n(Apple: ${err.code}${err?.message ? ` - ${err.message}` : ''})` : '';
+      Alert.alert(t.common.error, `${t.auth.signInFailed}${code}`);
       setIsLoading(false);
       return;
     }
 
     try {
       await socialLogin('apple', identityToken, email ?? '', name);
-    } catch {
-      Alert.alert('Error', 'Something went wrong during sign-in. Please try again.');
+    } catch (err: any) {
+      // Include the server's reason so a failed sign-in can be diagnosed from a screenshot.
+      const reason = typeof err?.message === 'string' && err.message ? `\n\n${err.message}` : '';
+      Alert.alert(t.common.error, `${t.auth.signInFailed}${reason}`);
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, socialLogin]);
+  }, [isLoading, socialLogin, t]);
 
   return {
     promptAsync,

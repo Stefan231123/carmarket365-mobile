@@ -5,7 +5,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { SupportedLanguage, MobileTranslations, getTranslations } from '../i18n';
 import { useAuth } from './AuthContext';
 
-const LANGUAGE_KEY = '@language';
+export const LANGUAGE_KEY = '@language';
 
 const UPDATE_LANGUAGE = gql`
   mutation UpdateLanguagePreference($languageCode: String!) {

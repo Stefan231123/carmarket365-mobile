@@ -1,6 +1,10 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../constants/theme';
+import { getTranslations } from '../i18n';
+import type { SupportedLanguage } from '../i18n/types';
+import { LANGUAGE_KEY } from '../context/LanguageContext';
 
 interface Props {
   children: ReactNode;
@@ -10,10 +14,20 @@ interface Props {
 interface State {
   hasError: boolean;
   retryKey: number;
+  language: SupportedLanguage;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false, retryKey: 0 };
+  // Sits above LanguageProvider, so it reads the saved language itself.
+  state: State = { hasError: false, retryKey: 0, language: 'mk' };
+
+  componentDidMount() {
+    AsyncStorage.getItem(LANGUAGE_KEY)
+      .then((stored) => {
+        if (stored === 'mk' || stored === 'sq' || stored === 'en') this.setState({ language: stored });
+      })
+      .catch(() => {});
+  }
 
   static getDerivedStateFromError(): Partial<State> {
     return { hasError: true };
@@ -32,15 +46,14 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
 
+      const { common } = getTranslations(this.state.language);
       return (
         <View style={styles.container}>
           <Text style={styles.icon}>!</Text>
-          <Text style={styles.title}>Something went wrong</Text>
-          <Text style={styles.subtitle}>
-            An unexpected error occurred. Please try again.
-          </Text>
+          <Text style={styles.title}>{common.crashTitle}</Text>
+          <Text style={styles.subtitle}>{common.crashMessage}</Text>
           <TouchableOpacity style={styles.button} onPress={this.handleRetry}>
-            <Text style={styles.buttonText}>Retry</Text>
+            <Text style={styles.buttonText}>{common.retry}</Text>
           </TouchableOpacity>
         </View>
       );
