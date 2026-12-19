@@ -50,7 +50,10 @@ export function useAppleAuth() {
       }
     } catch (err: any) {
       if (err?.code === 'ERR_REQUEST_CANCELED') { setIsLoading(false); return; } // user cancelled
-      Alert.alert(t.common.error, t.auth.signInFailed);
+      // Show Apple's own error code: tells a device/Developer-account problem
+      // (fails here, before our server) apart from a server-side rejection.
+      const code = err?.code ? `\n\n(Apple: ${err.code}${err?.message ? ` - ${err.message}` : ''})` : '';
+      Alert.alert(t.common.error, `${t.auth.signInFailed}${code}`);
       setIsLoading(false);
       return;
     }
