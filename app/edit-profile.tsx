@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   saveButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     alignItems: 'center',

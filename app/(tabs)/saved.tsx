@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   button: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     paddingHorizontal: SPACING.xl,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: FONT_SIZE.md, color: COLORS.textMuted, fontWeight: '600' },
   emptySubText: { fontSize: FONT_SIZE.sm, color: COLORS.textMuted, textAlign: 'center' },
   browseButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     paddingHorizontal: SPACING.lg,
     height: 44,

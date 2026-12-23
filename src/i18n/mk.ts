@@ -489,6 +489,8 @@ export const mk: MobileTranslations = {
     },
     conditions: {
       new: 'Нова',
+      used: 'Половна',
+      certified: 'Сертифицирана',
       likeNew: 'Како нова',
       excellent: 'Одлична',
       veryGood: 'Многу добра',

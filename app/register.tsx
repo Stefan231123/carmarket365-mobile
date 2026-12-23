@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   button: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     alignItems: 'center',

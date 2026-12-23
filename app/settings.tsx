@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
     width: 44, height: 24, borderRadius: 12,
     backgroundColor: COLORS.zinc200, justifyContent: 'center', paddingHorizontal: 2,
   },
-  toggleActive: { backgroundColor: COLORS.black },
+  toggleActive: { backgroundColor: COLORS.primary },
   toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.white },
   toggleThumbActive: { alignSelf: 'flex-end' },
   langRow: {

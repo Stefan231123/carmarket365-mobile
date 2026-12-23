@@ -489,6 +489,8 @@ export const en: MobileTranslations = {
     },
     conditions: {
       new: 'New',
+      used: 'Used',
+      certified: 'Certified',
       likeNew: 'Like New',
       excellent: 'Excellent',
       veryGood: 'Very Good',

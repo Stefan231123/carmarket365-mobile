@@ -489,6 +489,8 @@ export const sq: MobileTranslations = {
     },
     conditions: {
       new: 'E re',
+      used: 'E përdorur',
+      certified: 'E certifikuar',
       likeNew: 'Si e re',
       excellent: 'E shkëlqyer',
       veryGood: 'Shumë e mirë',

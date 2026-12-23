@@ -60,8 +60,9 @@ function AppStack() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: COLORS.black },
+          headerStyle: { backgroundColor: COLORS.bar },
           headerTintColor: COLORS.white,
+          headerBackTitle: t.common.back,
           headerTitleStyle: { fontWeight: '600' },
           contentStyle: { backgroundColor: COLORS.backgroundMuted },
           headerShadowVisible: false,

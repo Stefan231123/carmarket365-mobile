@@ -1,12 +1,14 @@
 // CarMarket365 brand theme — matches web app styling exactly
 
 export const COLORS = {
-  // Primary actions — black, not blue
-  primary: '#030213',
-  primaryLight: '#000000',
+  // Brand blue: everything people can press, and prices
+  primary: '#0A5FE0',
+  primaryLight: '#E7EFFD',    // pale blue background behind primary text
 
-  // Blue is ONLY for prices and specific highlights
-  price: '#2563eb',           // Blue-600
+  // Brand navy: the bar at the top of every screen
+  bar: '#11408A',
+
+  price: '#0A5FE0',
   priceDark: '#1d4ed8',       // Blue-700
 
   // Spec icon colors (matching website exactly)
@@ -32,7 +34,7 @@ export const COLORS = {
   inputBg: '#f4f4f5',         // zinc-100
 
   // Text
-  text: '#111111',            // near-black foreground
+  text: '#071A36',            // dark navy foreground
   textSecondary: '#717182',   // muted-foreground
   textMuted: '#717182',       // same as website
 

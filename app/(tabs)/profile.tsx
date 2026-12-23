@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   primaryButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     width: '100%',
