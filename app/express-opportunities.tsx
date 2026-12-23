@@ -4,7 +4,9 @@ import { useRouter } from 'expo-router';
 import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../src/context/AuthContext';
 import { useLanguage } from '../src/context/LanguageContext';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import { COLORS, SPACING, FONT_SIZE } from '../src/constants/theme';
 import { CarCard } from '../src/components/CarCard';
 
@@ -37,12 +39,16 @@ const GET_EXPRESS_SALE_OPPORTUNITIES = gql`
 export default function ExpressOpportunitiesScreen() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { user, refreshUser } = useAuth();
+  // The server refuses this list to a dealer we have not approved yet.
+  const approved = user?.dealerStatus === 'APPROVED';
   const { data, loading, refetch } = useQuery<{ getExpressSaleOpportunities: any[] }>(
     GET_EXPRESS_SALE_OPPORTUNITIES,
-    { fetchPolicy: 'cache-and-network' },
+    { fetchPolicy: 'cache-and-network', skip: !approved },
   );
+  const { refreshing, onRefresh } = usePullToRefresh(approved ? refetch : refreshUser);
 
-  const cars = data?.getExpressSaleOpportunities ?? [];
+  const cars = (approved && data?.getExpressSaleOpportunities) || [];
 
   return (
     <FlatList
@@ -50,14 +56,14 @@ export default function ExpressOpportunitiesScreen() {
       data={cars}
       keyExtractor={(c) => c.id}
       contentContainerStyle={cars.length === 0 ? styles.grow : styles.content}
-      refreshControl={<RefreshControl refreshing={loading && cars.length > 0} onRefresh={() => refetch()} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       ListEmptyComponent={
         loading ? (
           <View style={styles.center}><ActivityIndicator color={COLORS.primary} /></View>
         ) : (
           <View style={styles.center}>
             <Ionicons name="flash-outline" size={48} color={COLORS.zinc300} />
-            <Text style={styles.emptyText}>{t.dashboard.opportunitiesEmpty}</Text>
+            <Text style={styles.emptyText}>{approved ? t.dashboard.opportunitiesEmpty : t.dashboard.opportunitiesNeedApproval}</Text>
           </View>
         )
       }

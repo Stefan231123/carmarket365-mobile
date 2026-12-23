@@ -8,24 +8,17 @@ import { useQuery, useMutation } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { LOCALE_MAP } from '../../src/i18n';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
-import { formatPrice } from '../../src/utils/formatters';
+import { formatMessageTime, formatPrice } from '../../src/utils/formatters';
 import {
   GET_CONVERSATION, SEND_MESSAGE, MARK_CONVERSATION_READ, MConversation, MMessage, MParticipant,
 } from '../../src/graphql/messaging';
 
-function timeLabel(iso: string): string {
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString([], { day: '2-digit', month: 'short' });
-}
-
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList>(null);
@@ -72,7 +65,7 @@ export default function ConversationScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={90}
     >
-      <Stack.Screen options={{ title: other?.name || t.headers.conversation }} />
+      <Stack.Screen options={{ title: !other ? t.headers.conversation : other.name || (other.id === conv?.seller.id ? t.messages.seller : t.messages.buyer) }} />
       {conv?.car && (
         <View style={styles.carCardWrap}>
           <Pressable style={styles.carCard} onPress={() => router.push(`/car/${conv.car!.id}`)}>
@@ -111,7 +104,7 @@ export default function ConversationScreen() {
               <View style={[styles.bubbleRow, mine ? styles.rowMine : styles.rowOther]}>
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>
                   <Text style={mine ? styles.textMine : styles.textOther}>{item.content}</Text>
-                  <Text style={[styles.time, mine ? styles.timeMine : styles.timeOther]}>{timeLabel(item.createdAt)}</Text>
+                  <Text style={[styles.time, mine ? styles.timeMine : styles.timeOther]}>{formatMessageTime(item.createdAt, LOCALE_MAP[language])}</Text>
                 </View>
               </View>
             );

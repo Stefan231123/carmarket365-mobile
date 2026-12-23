@@ -33,13 +33,17 @@ export function useGoogleAuth() {
     let name: string | undefined;
     try {
       const response = await GoogleSignin.signIn();
-      if (!isSuccessResponse(response)) return; // user cancelled
+      if (!isSuccessResponse(response)) { // user cancelled
+        setIsLoading(false);
+        return;
+      }
 
       idToken = response.data.idToken ?? undefined;
       email = response.data.user.email;
       name = response.data.user.name ?? undefined;
       if (!idToken) {
         Alert.alert(t.common.error, t.auth.signInFailed);
+        setIsLoading(false);
         return;
       }
     } catch {

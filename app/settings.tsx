@@ -10,6 +10,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { useLanguage } from '../src/context/LanguageContext';
 import { LANGUAGE_OPTIONS } from '../src/i18n';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
+import { describeError } from '../src/utils/describe-error';
 
 const UPDATE_MARKETING_PREFS = gql`
   mutation UpdateMarketingPreferences($marketingEmails: Boolean!, $smsNotifications: Boolean!) {
@@ -28,7 +29,6 @@ export default function SettingsScreen() {
   const [updatePrefs] = useMutation(UPDATE_MARKETING_PREFS);
 
   const [marketingEmails, setMarketingEmails] = useState(user?.marketingEmailsEnabled ?? false);
-  const [smsNotifications, setSmsNotifications] = useState(user?.smsNotificationsEnabled ?? false);
   const [pushEnabled, setPushEnabled] = useState(false);
 
   useEffect(() => {
@@ -41,23 +41,11 @@ export default function SettingsScreen() {
     const newVal = !marketingEmails;
     setMarketingEmails(newVal);
     try {
-      await updatePrefs({ variables: { marketingEmails: newVal, smsNotifications } });
+      await updatePrefs({ variables: { marketingEmails: newVal, smsNotifications: false } });
       await refreshUser();
     } catch (err: any) {
       setMarketingEmails(!newVal);
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
-    }
-  };
-
-  const handleToggleSms = async () => {
-    const newVal = !smsNotifications;
-    setSmsNotifications(newVal);
-    try {
-      await updatePrefs({ variables: { marketingEmails, smsNotifications: newVal } });
-      await refreshUser();
-    } catch (err: any) {
-      setSmsNotifications(!newVal);
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     }
   };
 
@@ -93,7 +81,7 @@ export default function SettingsScreen() {
               await deleteAccount();
               router.dismissAll();
             } catch (err: any) {
-              Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+              Alert.alert(t.common.error, describeError(err, t));
             }
           },
         },
@@ -120,26 +108,14 @@ export default function SettingsScreen() {
           </View>
         </Pressable>
 
-        <Pressable style={styles.settingRow} onPress={handleToggleSms}>
-          <View style={styles.iconWrap}>
-            <Ionicons name="chatbubble-outline" size={16} color={COLORS.textMuted} />
-          </View>
-          <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>{t.settings.smsNotifications}</Text>
-            <Text style={styles.settingDesc}>{t.settings.smsNotificationsDesc}</Text>
-          </View>
-          <View style={[styles.toggle, smsNotifications && styles.toggleActive]}>
-            <View style={[styles.toggleThumb, smsNotifications && styles.toggleThumbActive]} />
-          </View>
-        </Pressable>
 
         <Pressable style={styles.settingRow} onPress={handleTogglePush}>
           <View style={styles.iconWrap}>
             <Ionicons name="notifications-outline" size={16} color={COLORS.textMuted} />
           </View>
           <View style={styles.settingInfo}>
-            <Text style={styles.settingLabel}>{t.settings.notifications}</Text>
-            <Text style={styles.settingDesc}>{pushEnabled ? t.common.yes : t.common.no}</Text>
+            <Text style={styles.settingLabel}>{t.settings.phoneNotifications}</Text>
+            <Text style={styles.settingDesc}>{t.settings.phoneNotificationsDesc}</Text>
           </View>
           <View style={[styles.toggle, pushEnabled && styles.toggleActive]}>
             <View style={[styles.toggleThumb, pushEnabled && styles.toggleThumbActive]} />

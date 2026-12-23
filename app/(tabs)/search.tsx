@@ -8,17 +8,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
-import { formatEnum, translateEnum } from '../../src/utils/formatters';
+import { formatCount, formatEngineSize, formatEnum, formatMileage, formatPrice, translateEnum } from '../../src/utils/formatters';
 import { CarCard } from '../../src/components/CarCard';
 import { ModalInset } from '../../src/components/ModalInset';
 import { CarFilter } from '../../src/types';
 import {
-  CAR_MAKES, CAR_MODELS_BY_MAKE, POPULAR_MAKE_NAMES,
+  CAR_MAKES_SORTED, CAR_MODELS_BY_MAKE, POPULAR_MAKE_NAMES,
   MOTORCYCLE_MAKES_SORTED, POPULAR_MOTORCYCLE_MAKES, getMotorcycleModelsForMake,
   MOTORCYCLE_BODY_TYPES,
   TRUCK_MAKES_SORTED, POPULAR_TRUCK_MAKES, getTruckModelsForMake,
 } from '../../src/constants/car-data';
-import { MUNICIPALITIES_MK } from '../../src/constants/locations';
+import { resolveLocation } from '../../src/constants/locations';
+import {
+  COLOR_KEYS, DOOR_VALUES, ENGINE_SIZES_CC, MILEAGE_STEPS, POWER_STEPS, SEAT_VALUES, YEAR_VALUES,
+} from '../../src/constants/listing-options';
+import { PickerSheet, PickerOption } from '../../src/components/PickerSheet';
+import { useLocationName, useLocationOptions } from '../../src/hooks/useLocationName';
+import { LOCALE_MAP } from '../../src/i18n';
 import { FuelType, TransmissionType, CarCondition, VehicleType, DrivetrainType } from '../../src/constants/enums';
 import { useSavedCarIds, useToggleSave } from '../../src/hooks/useSaveCar';
 import { useLocation } from '../../src/hooks/useLocation';
@@ -46,70 +52,7 @@ const SORT_OPTION_KEYS = [
   { key: 'sortMileageLow' as const, sortBy: 'mileage', sortOrder: 'ASC' },
 ];
 
-const YEAR_OPTIONS = (() => {
-  const current = new Date().getFullYear();
-  const years: number[] = [];
-  for (let y = current + 1; y >= 1990; y--) years.push(y);
-  return years;
-})();
-
 const PRICE_PRESETS = [1000, 2000, 5000, 10000, 15000, 20000, 30000, 50000, 75000, 100000];
-
-const MILEAGE_OPTIONS = [
-  { label: '0 km', value: '0' },
-  { label: '10,000 km', value: '10000' },
-  { label: '25,000 km', value: '25000' },
-  { label: '50,000 km', value: '50000' },
-  { label: '100,000 km', value: '100000' },
-  { label: '150,000 km', value: '150000' },
-  { label: '200,000 km', value: '200000' },
-  { label: '250,000 km', value: '250000' },
-  { label: '300,000 km', value: '300000' },
-];
-
-const POWER_OPTIONS = [
-  { label: '50 HP', value: '50' },
-  { label: '75 HP', value: '75' },
-  { label: '100 HP', value: '100' },
-  { label: '150 HP', value: '150' },
-  { label: '200 HP', value: '200' },
-  { label: '250 HP', value: '250' },
-  { label: '300 HP', value: '300' },
-  { label: '400 HP', value: '400' },
-  { label: '500 HP', value: '500' },
-];
-
-const ENGINE_SIZE_OPTIONS = [
-  { label: '0.8 L', value: '0.8' },
-  { label: '1.0 L', value: '1.0' },
-  { label: '1.2 L', value: '1.2' },
-  { label: '1.4 L', value: '1.4' },
-  { label: '1.6 L', value: '1.6' },
-  { label: '1.8 L', value: '1.8' },
-  { label: '2.0 L', value: '2.0' },
-  { label: '2.5 L', value: '2.5' },
-  { label: '3.0 L', value: '3.0' },
-  { label: '4.0 L', value: '4.0' },
-  { label: '5.0 L', value: '5.0' },
-];
-
-const DOOR_OPTIONS = [
-  { label: '2', value: '2' },
-  { label: '3', value: '3' },
-  { label: '4', value: '4' },
-  { label: '5', value: '5' },
-];
-
-const SEAT_OPTIONS = [
-  { label: '2', value: '2' },
-  { label: '4', value: '4' },
-  { label: '5', value: '5' },
-  { label: '6', value: '6' },
-  { label: '7', value: '7' },
-  { label: '9+', value: '9' },
-];
-
-const COLOR_KEYS = ['Black', 'White', 'Silver', 'Gray', 'Blue', 'Red', 'Green', 'Brown', 'Yellow', 'Orange', 'Beige', 'Gold'];
 
 type PickerField =
   | 'make' | 'model' | 'fuelType' | 'transmission' | 'condition' | 'vehicleType'
@@ -168,7 +111,10 @@ export default function SearchScreen() {
     minYear?: string; maxYear?: string; maxMileage?: string; location?: string;
     vehicleType?: string; openFilters?: string;
   }>();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locationName = useLocationName();
+  const locationOptions = useLocationOptions();
+  const searchInput = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<CarFilter>({});
   const [sortBy, setSortBy] = useState('createdAt');
@@ -231,14 +177,9 @@ export default function SearchScreen() {
     return models.map((m) => ({ label: m, value: m }));
   }, [draftFilters.make, isMotorbikeFilter, isTruckFilter]);
 
-  // Location options
-  const locationOptions = useMemo(() => {
-    return MUNICIPALITIES_MK.map((loc) => ({ label: loc.label, value: loc.value }));
-  }, []);
-
   // Color options (translated)
   const colorOptions = useMemo(() => {
-    return COLOR_KEYS.map((c) => ({ label: t.enums.colors[c] || c, value: c }));
+    return COLOR_KEYS.map((c) => ({ label: translateEnum('colors', c, t.enums), value: c }));
   }, [t.enums.colors]);
 
   const filterInput: Record<string, unknown> = {};
@@ -283,7 +224,7 @@ export default function SearchScreen() {
     const q = query.trim().toLowerCase();
     if (q) {
       filtered = rawCars.filter((c: any) =>
-        `${c.make} ${c.model} ${c.location || ''}`.toLowerCase().includes(q),
+        `${c.make} ${c.model} ${c.location || ''} ${locationName(c.location)}`.toLowerCase().includes(q),
       );
     }
     const sorted = [...filtered];
@@ -294,7 +235,7 @@ export default function SearchScreen() {
       return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
     });
     return sorted;
-  }, [rawCars, sortBy, sortOrder, query]);
+  }, [rawCars, sortBy, sortOrder, query, locationName]);
   const total = cars.length;
 
   const activeFilterCount = Object.entries(filters).filter(([_, v]) => v !== undefined && v !== '' && v !== false).length;
@@ -312,7 +253,18 @@ export default function SearchScreen() {
     setPickerVisible(true);
   };
 
-  const getPickerOptions = (): { label: string; value: string }[] => {
+  // Every amount is shown with its unit in the reader's language.
+  const withUnit = (field: string, value: number): string => {
+    if (field.endsWith('Mileage')) return formatMileage(value, LOCALE_MAP[language]);
+    if (field.endsWith('HorsePower')) return `${value} ${t.formatters.hp}`;
+    if (field.endsWith('EngineSize')) return formatEngineSize(value, t.formatters.litre);
+    if (field.endsWith('Price')) return formatPrice(value);
+    return String(value);
+  };
+  const amounts = (field: string, values: number[]) =>
+    values.map((v) => ({ label: withUnit(field, v), value: String(v) }));
+
+  const getPickerOptions = (): PickerOption[] => {
     switch (pickerField) {
       case 'make':
         // Use the correct brand list for the active vehicle type filter
@@ -320,7 +272,7 @@ export default function SearchScreen() {
           ? MOTORCYCLE_MAKES_SORTED.map((m) => ({ label: m, value: m }))
           : isTruckFilter
             ? TRUCK_MAKES_SORTED.map((m) => ({ label: m, value: m }))
-            : CAR_MAKES.map((m) => ({ label: m, value: m }));
+            : CAR_MAKES_SORTED.map((m) => ({ label: m, value: m }));
       case 'model':
         return modelOptions;
       case 'fuelType':
@@ -338,9 +290,9 @@ export default function SearchScreen() {
       case 'color':
         return colorOptions;
       case 'doors':
-        return DOOR_OPTIONS;
+        return DOOR_VALUES.map((v) => ({ label: v, value: v }));
       case 'seats':
-        return SEAT_OPTIONS;
+        return SEAT_VALUES.map((v) => ({ label: v === '9' ? '9+' : v, value: v }));
       case 'sellerType':
         return [
           { label: t.search.sellerPrivate, value: 'USER' },
@@ -348,16 +300,16 @@ export default function SearchScreen() {
         ];
       case 'minYear':
       case 'maxYear':
-        return YEAR_OPTIONS.map((y) => ({ label: String(y), value: String(y) }));
+        return YEAR_VALUES.map((y) => ({ label: String(y), value: String(y) }));
       case 'minMileage':
       case 'maxMileage':
-        return MILEAGE_OPTIONS;
+        return amounts(pickerField, MILEAGE_STEPS);
       case 'minHorsePower':
       case 'maxHorsePower':
-        return POWER_OPTIONS;
+        return amounts(pickerField, POWER_STEPS);
       case 'minEngineSize':
       case 'maxEngineSize':
-        return ENGINE_SIZE_OPTIONS;
+        return amounts(pickerField, ENGINE_SIZES_CC);
       case 'sortBy':
         return SORT_OPTION_KEYS.map((o) => ({ label: t.search[o.key], value: `${o.sortBy}|${o.sortOrder}` }));
       default:
@@ -367,15 +319,19 @@ export default function SearchScreen() {
 
   const numericFields: PickerField[] = [
     'minYear', 'maxYear', 'minMileage', 'maxMileage',
-    'minHorsePower', 'maxHorsePower', 'doors', 'seats',
+    'minHorsePower', 'maxHorsePower', 'minEngineSize', 'maxEngineSize', 'doors', 'seats',
   ];
-  const floatFields: PickerField[] = ['minEngineSize', 'maxEngineSize'];
 
   const handlePickerSelect = (value: string) => {
     if (pickerField === 'sortBy') {
       const [sb, so] = value.split('|');
       setDraftSortBy(sb);
       setDraftSortOrder(so);
+      // Picked from the toolbar rather than the filter panel: apply it right away.
+      if (!filtersVisible) {
+        setSortBy(sb);
+        setSortOrder(so);
+      }
     } else if (pickerField === 'make') {
       setDraftFilters((f) => ({ ...f, make: value, model: undefined }));
     } else if (pickerField === 'vehicleType') {
@@ -390,8 +346,6 @@ export default function SearchScreen() {
       }
     } else if (numericFields.includes(pickerField)) {
       setDraftFilters((f) => ({ ...f, [pickerField]: parseInt(value) }));
-    } else if (floatFields.includes(pickerField)) {
-      setDraftFilters((f) => ({ ...f, [pickerField]: parseFloat(value) }));
     } else {
       setDraftFilters((f) => ({ ...f, [pickerField]: value }));
     }
@@ -405,7 +359,7 @@ export default function SearchScreen() {
     }
     const val = draftFilters[field as keyof CarFilter];
     if (val === undefined || val === '') return t.common.any;
-    if (numericFields.includes(field) || floatFields.includes(field)) return String(val);
+    if (numericFields.includes(field)) return String(val);
     const enumMap: Record<string, 'fuelTypes' | 'transmissions' | 'conditions' | 'vehicleTypes' | 'drivetrains' | 'colors'> = {
       fuelType: 'fuelTypes',
       transmission: 'transmissions',
@@ -473,6 +427,9 @@ export default function SearchScreen() {
     setFilters(updated);
   };
 
+  // "Near me" is on while the city filter still is the one the phone found.
+  const nearMeActive = !!userLocation?.city && filters.location === resolveLocation(userLocation.city);
+
   // Filter chip label map
   const getChipLabel = (key: string): string => {
     const labelMap: Record<string, string> = {
@@ -507,7 +464,7 @@ export default function SearchScreen() {
 
   const getChipDisplay = (key: string, value: unknown): string => {
     if (typeof value === 'boolean') return value ? t.common.yes : t.common.no;
-    if (typeof value === 'number') return String(value);
+    if (typeof value === 'number') return withUnit(key, value);
     const enumMap: Record<string, 'fuelTypes' | 'transmissions' | 'conditions' | 'vehicleTypes' | 'drivetrains' | 'colors'> = {
       fuelType: 'fuelTypes', transmission: 'transmissions', condition: 'conditions',
       vehicleType: 'vehicleTypes', drivetrain: 'drivetrains', color: 'colors',
@@ -515,8 +472,31 @@ export default function SearchScreen() {
     const cat = enumMap[key];
     if (cat) return translateEnum(cat, String(value), t.enums);
     if (key === 'sellerType') return value === 'DEALER' ? t.search.sellerDealer : t.search.sellerPrivate;
-    return formatEnum(String(value));
+    if (key === 'location') return locationName(String(value));
+    return String(value); // makes and models are names: "BMW", not "Bmw"
   };
+
+  const picker = (
+    <PickerSheet
+      visible={pickerVisible}
+      title={getPickerTitle()}
+      options={getPickerOptions()}
+      selected={pickerField === 'sortBy'
+        ? `${draftSortBy}|${draftSortOrder}`
+        : String(draftFilters[pickerField as keyof CarFilter] ?? '')}
+      onSelect={handlePickerSelect}
+      onClear={pickerField === 'sortBy' ? undefined : () => setDraftFilters((f) => (
+        pickerField === 'make'
+          ? { ...f, make: undefined, model: undefined }
+          : { ...f, [pickerField]: undefined }
+      ))}
+      onClose={() => setPickerVisible(false)}
+      separatorAfter={pickerField !== 'make' ? undefined
+        : isMotorbikeFilter ? POPULAR_MOTORCYCLE_MAKES.length
+        : isTruckFilter ? POPULAR_TRUCK_MAKES.length
+        : POPULAR_MAKE_NAMES.length}
+    />
+  );
 
   return (
     <View style={styles.container}>
@@ -524,17 +504,19 @@ export default function SearchScreen() {
       <View style={styles.searchBarWrapper}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={16} color={COLORS.textMuted} style={styles.searchIcon} />
+          {/* Uncontrolled: redrawing the results on every letter would drop letters typed quickly. */}
           <TextInput
+            ref={searchInput}
             style={styles.searchInput}
             placeholder={t.search.placeholder}
             placeholderTextColor={COLORS.textMuted}
-            value={query}
             onChangeText={setQuery}
+            autoCorrect={false}
             returnKeyType="search"
             autoCapitalize="none"
           />
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} style={styles.clearSearch}>
+            <Pressable onPress={() => { searchInput.current?.clear(); setQuery(''); }} style={styles.clearSearch} accessibilityRole="button" accessibilityLabel={t.common.clear}>
               <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </Pressable>
           )}
@@ -555,6 +537,8 @@ export default function SearchScreen() {
 
         <Pressable
           style={styles.pillButton}
+          accessibilityRole="button"
+          accessibilityLabel={t.common.sort}
           onPress={() => {
             setDraftSortBy(sortBy);
             setDraftSortOrder(sortOrder);
@@ -562,16 +546,20 @@ export default function SearchScreen() {
             setPickerVisible(true);
           }}
         >
-          <Ionicons name="swap-vertical-outline" size={16} color={COLORS.text} />
-          <Text style={styles.pillButtonText}>{t.common.sort}</Text>
+          <Ionicons name="swap-vertical-outline" size={18} color={COLORS.text} />
         </Pressable>
 
         <Pressable
-          style={[styles.pillButton, userLocation && styles.pillButtonActive]}
+          style={[styles.pillButton, styles.nearMe, nearMeActive && styles.pillButtonActive]}
           onPress={async () => {
+            if (nearMeActive) {
+              removeFilter('location');
+              return;
+            }
             const loc = await requestLocation();
             if (loc?.city) {
-              setFilters((f) => ({ ...f, location: loc.city }));
+              const city = resolveLocation(loc.city);
+              setFilters((f) => ({ ...f, location: city }));
             }
           }}
           disabled={locationLoading}
@@ -579,27 +567,21 @@ export default function SearchScreen() {
           {locationLoading ? (
             <ActivityIndicator size={14} color={COLORS.primary} />
           ) : (
-            <Ionicons name="location-outline" size={16} color={userLocation ? COLORS.white : COLORS.text} />
+            <Ionicons name="location-outline" size={16} color={nearMeActive ? COLORS.white : COLORS.text} />
           )}
-          <Text style={[styles.pillButtonText, userLocation && styles.pillButtonTextActive]}>
-            {userLocation?.city || t.search.nearMe}
+          <Text style={[styles.pillButtonText, styles.nearMe, nearMeActive && styles.pillButtonTextActive]} numberOfLines={1}>
+            {nearMeActive ? locationName(filters.location) : t.search.nearMe}
           </Text>
         </Pressable>
 
-        <View style={styles.layoutToggleContainer}>
-          <Pressable
-            style={[styles.layoutToggleBtn, layout === 'grid' && styles.layoutToggleBtnActive]}
-            onPress={() => setLayout('grid')}
-          >
-            <Ionicons name="grid-outline" size={16} color={layout === 'grid' ? COLORS.white : COLORS.textMuted} />
-          </Pressable>
-          <Pressable
-            style={[styles.layoutToggleBtn, layout === 'list' && styles.layoutToggleBtnActive]}
-            onPress={() => setLayout('list')}
-          >
-            <Ionicons name="list-outline" size={16} color={layout === 'list' ? COLORS.white : COLORS.textMuted} />
-          </Pressable>
-        </View>
+        <Pressable
+          style={[styles.pillButton, styles.layoutToggle]}
+          onPress={() => setLayout(layout === 'grid' ? 'list' : 'grid')}
+          accessibilityRole="button"
+          accessibilityLabel={layout === 'grid' ? t.search.showAsList : t.search.showAsGrid}
+        >
+          <Ionicons name={layout === 'grid' ? 'list-outline' : 'grid-outline'} size={18} color={COLORS.text} />
+        </Pressable>
       </View>
 
       {/* Active Filter Chips */}
@@ -623,7 +605,7 @@ export default function SearchScreen() {
       {/* Results Count */}
       <View style={styles.resultDivider}>
         <Text style={styles.resultCountText}>
-          {loading ? t.search.searching : t.search.resultsCount.replace('{count}', String(total))}
+          {loading ? t.search.searching : formatCount(total, t.search.resultsCountOne, t.search.resultsCount, language)}
         </Text>
       </View>
 
@@ -756,7 +738,7 @@ export default function SearchScreen() {
               {/* Color */}
               <Text style={styles.filterFieldLabel}>{t.search.filterColor}</Text>
               <Pressable style={styles.filterSelect} onPress={() => openPicker('color')}>
-                <Text style={styles.filterSelectText}>{draftFilters.color ? (t.enums.colors[draftFilters.color] || draftFilters.color) : t.search.anyColor}</Text>
+                <Text style={styles.filterSelectText}>{draftFilters.color ? translateEnum('colors', draftFilters.color, t.enums) : t.search.anyColor}</Text>
                 <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
               </Pressable>
             </FilterSection>
@@ -810,7 +792,7 @@ export default function SearchScreen() {
                     onPress={() => setDraftFilters((f) => ({ ...f, maxPrice: f.maxPrice === p ? undefined : p }))}
                   >
                     <Text style={[styles.presetChipText, draftFilters.maxPrice === p && styles.presetChipTextActive]}>
-                      €{p.toLocaleString('de-DE')}
+                      {formatPrice(p)}
                     </Text>
                   </Pressable>
                 ))}
@@ -821,7 +803,7 @@ export default function SearchScreen() {
             <FilterSection title={t.search.sectionLocation} icon="location-outline" defaultOpen={false}>
               <Text style={styles.filterFieldLabel}>{t.search.filterLocation}</Text>
               <Pressable style={styles.filterSelect} onPress={() => openPicker('location')}>
-                <Text style={styles.filterSelectText}>{draftFilters.location || t.search.anyLocation}</Text>
+                <Text style={styles.filterSelectText}>{locationName(draftFilters.location) || t.search.anyLocation}</Text>
                 <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
               </Pressable>
             </FilterSection>
@@ -854,14 +836,14 @@ export default function SearchScreen() {
               <View style={styles.rangeRow}>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('minMileage')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.minMileage ? `${draftFilters.minMileage.toLocaleString('de-DE')} km` : t.common.from}
+                    {draftFilters.minMileage ? withUnit('minMileage', draftFilters.minMileage) : t.common.from}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
                 <Text style={styles.rangeDash}>—</Text>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('maxMileage')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.maxMileage ? `${draftFilters.maxMileage.toLocaleString('de-DE')} km` : t.common.to}
+                    {draftFilters.maxMileage ? withUnit('maxMileage', draftFilters.maxMileage) : t.common.to}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
@@ -872,14 +854,14 @@ export default function SearchScreen() {
               <View style={styles.rangeRow}>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('minHorsePower')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.minHorsePower ? `${draftFilters.minHorsePower} HP` : t.common.from}
+                    {draftFilters.minHorsePower ? withUnit('minHorsePower', draftFilters.minHorsePower) : t.common.from}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
                 <Text style={styles.rangeDash}>—</Text>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('maxHorsePower')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.maxHorsePower ? `${draftFilters.maxHorsePower} HP` : t.common.to}
+                    {draftFilters.maxHorsePower ? withUnit('maxHorsePower', draftFilters.maxHorsePower) : t.common.to}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
@@ -890,14 +872,14 @@ export default function SearchScreen() {
               <View style={styles.rangeRow}>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('minEngineSize')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.minEngineSize ? `${draftFilters.minEngineSize} L` : t.common.from}
+                    {draftFilters.minEngineSize ? withUnit('minEngineSize', draftFilters.minEngineSize) : t.common.from}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
                 <Text style={styles.rangeDash}>—</Text>
                 <Pressable style={styles.filterSelectHalf} onPress={() => openPicker('maxEngineSize')}>
                   <Text style={styles.filterSelectText}>
-                    {draftFilters.maxEngineSize ? `${draftFilters.maxEngineSize} L` : t.common.to}
+                    {draftFilters.maxEngineSize ? withUnit('maxEngineSize', draftFilters.maxEngineSize) : t.common.to}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
                 </Pressable>
@@ -955,63 +937,13 @@ export default function SearchScreen() {
             </Pressable>
           </View>
           <ModalInset edge="bottom" />
+          {/* Must sit inside this Modal: iOS can't open a second one from the screen behind it,
+              and the app then stops reacting to touches. */}
+          {filtersVisible && picker}
         </View>
       </Modal>
 
-      {/* ── Picker Modal ── */}
-      <Modal visible={pickerVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPickerVisible(false)}>
-        <View style={styles.modalContainer}>
-          <ModalInset edge="top" />
-          <View style={styles.modalHeader}>
-            <Pressable onPress={() => setPickerVisible(false)} style={styles.modalHeaderBtn}>
-              <Text style={styles.modalCancel}>{t.common.cancel}</Text>
-            </Pressable>
-            <Text style={styles.modalTitle}>{getPickerTitle()}</Text>
-            {pickerField !== 'sortBy' ? (
-              <Pressable onPress={() => {
-                if (pickerField === 'make') {
-                  setDraftFilters((f) => ({ ...f, make: undefined, model: undefined }));
-                } else {
-                  setDraftFilters((f) => ({ ...f, [pickerField]: undefined }));
-                }
-                setPickerVisible(false);
-              }} style={styles.modalHeaderBtn}>
-                <Text style={styles.modalClear}>{t.common.clear}</Text>
-              </Pressable>
-            ) : (
-              <View style={styles.modalHeaderBtn} />
-            )}
-          </View>
-          <FlatList
-            data={getPickerOptions()}
-            ListFooterComponent={<ModalInset edge="bottom" />}
-            keyExtractor={(item) => item.value}
-            renderItem={({ item, index }) => {
-              const currentVal = pickerField === 'sortBy'
-                ? `${draftSortBy}|${draftSortOrder}`
-                : String(draftFilters[pickerField as keyof CarFilter] ?? '');
-              const isSelected = currentVal === item.value;
-              return (
-                <>
-                  {pickerField === 'make' && index === (
-                    isMotorbikeFilter
-                      ? POPULAR_MOTORCYCLE_MAKES.length
-                      : isTruckFilter
-                        ? POPULAR_TRUCK_MAKES.length
-                        : POPULAR_MAKE_NAMES.length
-                  ) && (
-                    <View style={{ height: 1, backgroundColor: '#e0e0e0', marginVertical: 8 }} />
-                  )}
-                  <Pressable style={styles.pickerItem} onPress={() => handlePickerSelect(item.value)}>
-                    <Text style={[styles.pickerItemText, isSelected && styles.pickerItemSelected]}>{item.label}</Text>
-                    {isSelected && <Ionicons name="checkmark" size={20} color={COLORS.primary} />}
-                  </Pressable>
-                </>
-              );
-            }}
-          />
-        </View>
-      </Modal>
+      {!filtersVisible && picker}
     </View>
   );
 }
@@ -1059,6 +991,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.full,
   },
   pillButtonText: { fontSize: FONT_SIZE.sm, color: COLORS.text, fontWeight: '500' },
+  nearMe: { flexShrink: 1 },
   pillButtonActive: { backgroundColor: COLORS.primary },
   pillButtonTextActive: { color: COLORS.white },
   filterBadge: {
@@ -1070,27 +1003,10 @@ const styles = StyleSheet.create({
   },
   filterBadgeText: { color: COLORS.white, fontSize: 10, fontWeight: '700' },
 
-  // Layout toggle
-  layoutToggleContainer: {
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    backgroundColor: COLORS.zinc100,
-    borderRadius: BORDER_RADIUS.full,
-    padding: 2,
-  },
-  layoutToggleBtn: {
-    width: 36, height: 32,
-    alignItems: 'center', justifyContent: 'center',
-    borderRadius: BORDER_RADIUS.full,
-  },
-  layoutToggleBtnActive: {
-    backgroundColor: COLORS.primary,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1, shadowRadius: 2, elevation: 1,
-  },
+  layoutToggle: { marginLeft: 'auto' },
 
   // Chips
-  chipScroll: { maxHeight: 40, paddingHorizontal: SPACING.md },
+  chipScroll: { flexGrow: 0, flexShrink: 0, paddingHorizontal: SPACING.md, marginBottom: SPACING.xs },
   chipScrollContent: { gap: SPACING.xs, alignItems: 'center' },
   activeChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
@@ -1112,7 +1028,7 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: SPACING.md, gap: SPACING.sm },
   listContent: { paddingBottom: SPACING.xl },
   listContentList: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl },
-  gridItem: { flex: 1, maxWidth: '50%', paddingBottom: SPACING.sm },
+  gridItem: { flex: 1, maxWidth: '49%', paddingBottom: SPACING.sm },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: SPACING.xxl, gap: SPACING.sm },
   emptyIcon: {
     backgroundColor: COLORS.zinc100,
@@ -1273,15 +1189,4 @@ const styles = StyleSheet.create({
   applyButtonText: { color: COLORS.white, fontSize: FONT_SIZE.sm, fontWeight: '500' },
 
   // Picker Modal
-  pickerItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: SPACING.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.borderZinc,
-  },
-  pickerItemText: { fontSize: FONT_SIZE.md, color: COLORS.text },
-  pickerItemSelected: { color: COLORS.primary, fontWeight: '600' },
 });

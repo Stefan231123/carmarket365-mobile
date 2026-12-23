@@ -9,11 +9,16 @@ import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
-import { formatEnum, translateEnum } from '../src/utils/formatters';
 import { uploadImageToS3 } from '../src/utils/s3-upload';
 import { useLanguage } from '../src/context/LanguageContext';
-import { CAR_MAKES, POPULAR_MAKE_NAMES, COMMON_FEATURES, COMMON_SAFETY, MOTORCYCLE_MAKES_SORTED, POPULAR_MOTORCYCLE_MAKES, TRUCK_MAKES_SORTED, POPULAR_TRUCK_MAKES } from '../src/constants/car-data';
-import { VehicleType, FuelType, TransmissionType, CarCondition, DrivetrainType } from '../src/constants/enums';
+import { COMMON_FEATURES, COMMON_SAFETY } from '../src/constants/car-data';
+import { PickerSheet } from '../src/components/PickerSheet';
+import { useListingOptions, ListingPickerField } from '../src/hooks/useListingOptions';
+import { resolveLocation } from '../src/constants/locations';
+import { describeError } from '../src/utils/describe-error';
+
+/** Pickers that may be left empty. */
+const OPTIONAL_PICKERS: ListingPickerField[] = ['drivetrain', 'engineSize', 'color', 'interiorColor', 'doors', 'seats'];
 
 const GET_CAR = gql`
   query GetCarById($id: String!) {
@@ -23,7 +28,7 @@ const GET_CAR = gql`
       condition vehicleType fuelType transmission drivetrain
       engineSize horsePower color interiorColor doors seats
       description features safetyFeatures
-      location city contactPhone contactEmail
+      location contactPhone contactEmail
       priceNegotiable acceptsTradeIn allowTestDrive
       images { id url isMain sortOrder }
     }
@@ -75,7 +80,6 @@ interface EditFormData {
   contactPhone: string;
   contactEmail: string;
   location: string;
-  city: string;
   priceNegotiable: boolean;
   acceptsTradeIn: boolean;
   allowTestDrive: boolean;
@@ -93,8 +97,7 @@ export default function EditListingScreen() {
   const [deleteCarImage] = useMutation(DELETE_CAR_IMAGE);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [pickerVisible, setPickerVisible] = useState(false);
-  const [pickerField, setPickerField] = useState('');
+  const [pickerField, setPickerField] = useState<ListingPickerField | null>(null);
   const [existingImages, setExistingImages] = useState<{ id: string; url: string; isMain: boolean }[]>([]);
   const [newImages, setNewImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
@@ -103,7 +106,7 @@ export default function EditListingScreen() {
     condition: 'USED', vehicleType: 'CAR', fuelType: '', transmission: '',
     drivetrain: '', engineSize: '', horsePower: '', color: '', interiorColor: '',
     doors: '', seats: '', description: '', features: [], safetyFeatures: [],
-    contactPhone: '', contactEmail: '', location: '', city: '',
+    contactPhone: '', contactEmail: '', location: '',
     priceNegotiable: false, acceptsTradeIn: false, allowTestDrive: false,
   });
 
@@ -116,7 +119,7 @@ export default function EditListingScreen() {
       model: car.model || '',
       variant: car.variant || '',
       year: String(car.year || ''),
-      price: String(car.price || ''),
+      price: car.price ? String(Math.round(car.price)) : '',
       mileage: String(car.mileage || ''),
       condition: car.condition || 'USED',
       vehicleType: car.vehicleType || 'CAR',
@@ -134,8 +137,8 @@ export default function EditListingScreen() {
       safetyFeatures: car.safetyFeatures || [],
       contactPhone: car.contactPhone || '',
       contactEmail: car.contactEmail || '',
-      location: car.location || '',
-      city: car.city || '',
+      // Older app versions let people type the city; turn that into the stored name.
+      location: resolveLocation(car.location || ''),
       priceNegotiable: car.priceNegotiable || false,
       acceptsTradeIn: car.acceptsTradeIn || false,
       allowTestDrive: car.allowTestDrive || false,
@@ -149,9 +152,14 @@ export default function EditListingScreen() {
   }, [data]);
 
   const updateForm = (field: keyof EditFormData, value: string | boolean | string[]) => {
-    // Digits only, so "128.000" or "128,000" isn't read as 128 on submit.
-    if (field === 'mileage' && typeof value === 'string') value = value.replace(/\D/g, '');
-    setForm((f) => ({ ...f, [field]: value }));
+    // Digits only, so "15.000" or "15,000" isn't read as 15 on submit.
+    if ((field === 'mileage' || field === 'price' || field === 'horsePower') && typeof value === 'string') {
+      value = value.replace(/\D/g, '');
+    }
+    setForm((f) => {
+      if (field === 'make' && value !== f.make) return { ...f, make: String(value), model: '' };
+      return { ...f, [field]: value };
+    });
   };
 
   const toggleFeature = (feature: string) => {
@@ -205,7 +213,7 @@ export default function EditListingScreen() {
             await deleteCarImage({ variables: { id: imageId } });
             setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+            Alert.alert(t.common.error, describeError(err, t));
           }
         },
       },
@@ -213,8 +221,18 @@ export default function EditListingScreen() {
   };
 
   const handleSave = async () => {
-    if (!form.make || !form.model.trim() || !form.year || !form.price || !form.location.trim()) {
-      Alert.alert(t.common.required, t.post.selectMakeAlert);
+    const missing =
+      !form.make ? t.post.selectMakeAlert
+      : !form.model ? t.post.enterModelAlert
+      : !form.year ? t.post.enterYearAlert
+      : !parseInt(form.price) ? t.post.enterPriceAlert
+      : !form.mileage && form.condition !== 'NEW' ? t.post.enterMileageAlert
+      : !form.fuelType ? t.post.selectFuelAlert
+      : !form.transmission ? t.post.selectTransmissionAlert
+      : !form.location ? t.post.enterLocationAlert
+      : null;
+    if (missing) {
+      Alert.alert(t.common.required, missing);
       return;
     }
     setSaving(true);
@@ -229,25 +247,26 @@ export default function EditListingScreen() {
         vehicleType: form.vehicleType,
         fuelType: form.fuelType,
         transmission: form.transmission,
-        location: form.location.trim(),
+        location: form.location,
+        city: form.location,
         features: form.features,
         safetyFeatures: form.safetyFeatures,
         priceNegotiable: form.priceNegotiable,
         acceptsTradeIn: form.acceptsTradeIn,
         allowTestDrive: form.allowTestDrive,
       };
-      if (form.variant.trim()) input.variant = form.variant.trim();
-      if (form.drivetrain) input.drivetrain = form.drivetrain;
-      if (form.engineSize) input.engineSize = parseInt(form.engineSize);
-      if (form.horsePower) input.horsePower = parseInt(form.horsePower);
-      if (form.color.trim()) input.color = form.color.trim();
-      if (form.interiorColor.trim()) input.interiorColor = form.interiorColor.trim();
-      if (form.doors) input.doors = parseInt(form.doors);
-      if (form.seats) input.seats = parseInt(form.seats);
-      if (form.description.trim()) input.description = form.description.trim();
-      if (form.contactPhone.trim()) input.contactPhone = form.contactPhone.trim();
-      if (form.contactEmail.trim()) input.contactEmail = form.contactEmail.trim();
-      if (form.city.trim()) input.city = form.city.trim();
+      // null empties a detail the seller has removed; leaving it out would keep the old one.
+      input.variant = form.variant.trim() || null;
+      input.drivetrain = form.drivetrain || null;
+      input.engineSize = parseInt(form.engineSize) || null;
+      input.horsePower = parseInt(form.horsePower) || null;
+      input.color = form.color || null;
+      input.interiorColor = form.interiorColor || null;
+      input.doors = parseInt(form.doors) || null;
+      input.seats = parseInt(form.seats) || null;
+      input.description = form.description.trim() || null;
+      input.contactPhone = form.contactPhone.trim() || null;
+      input.contactEmail = form.contactEmail.trim() || null;
 
       await updateCar({ variables: { id, input } });
 
@@ -280,7 +299,7 @@ export default function EditListingScreen() {
 
       setUploadProgress('');
       if (failedUploads > 0) {
-        Alert.alert(t.common.success, `${t.myListings.listingUpdated}\n${failedUploads} image(s) failed to upload.`, [
+        Alert.alert(t.common.success, `${t.myListings.listingUpdated}\n${t.myListings.photosFailed.replace('{count}', String(failedUploads))}`, [
           { text: t.common.ok, onPress: () => router.back() },
         ]);
       } else {
@@ -289,49 +308,30 @@ export default function EditListingScreen() {
         ]);
       }
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     } finally {
       setSaving(false);
     }
   };
 
-  const getPickerOptions = (): { label: string; value: string }[] => {
-    switch (pickerField) {
-      case 'make': {
-        const isMotorcycle = form.vehicleType === VehicleType.MOTORCYCLE;
-        const isTruck = form.vehicleType === VehicleType.TRUCK;
-        const makes = isMotorcycle
-          ? MOTORCYCLE_MAKES_SORTED
-          : isTruck
-            ? TRUCK_MAKES_SORTED
-            : CAR_MAKES;
-        return makes.map((m) => ({ label: m, value: m }));
-      }
-      case 'vehicleType': return Object.values(VehicleType).map((v) => ({ label: translateEnum('vehicleTypes', v, t.enums), value: v }));
-      case 'condition': return Object.values(CarCondition).map((v) => ({ label: translateEnum('conditions', v, t.enums), value: v }));
-      case 'fuelType': return Object.values(FuelType).map((v) => ({ label: translateEnum('fuelTypes', v, t.enums), value: v }));
-      case 'transmission': return Object.values(TransmissionType).map((v) => ({ label: translateEnum('transmissions', v, t.enums), value: v }));
-      case 'drivetrain': return Object.values(DrivetrainType).map((v) => ({ label: translateEnum('drivetrains', v, t.enums), value: v }));
-      default: return [];
-    }
-  };
+  const { getOptions, labelFor, popularMakeCount, titles } = useListingOptions(form);
 
-  const renderPickerButton = (label: string, field: keyof EditFormData, placeholder: string) => {
-    const enumMap: Record<string, 'vehicleTypes' | 'conditions' | 'fuelTypes' | 'transmissions' | 'drivetrains'> = {
-      vehicleType: 'vehicleTypes', condition: 'conditions', fuelType: 'fuelTypes',
-      transmission: 'transmissions', drivetrain: 'drivetrains',
-    };
-    const cat = enumMap[field];
-    const displayVal = form[field] ? (cat ? translateEnum(cat, String(form[field]), t.enums) : String(form[field])) : placeholder;
+  const renderPickerButton = (label: string, field: ListingPickerField, placeholder: string) => {
+    // The models on offer depend on the make.
+    const disabled = field === 'model' && !form.make;
     return (
       <View style={styles.inputGroup}>
         <Text style={styles.label}>{label}</Text>
         <Pressable
-          style={styles.selectButton}
-          onPress={() => { setPickerField(field); setPickerVisible(true); }}
+          style={[styles.selectButton, disabled && { opacity: 0.5 }]}
+          disabled={disabled}
+          onPress={() => setPickerField(field)}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityValue={{ text: form[field] ? labelFor(field, form[field]) : placeholder }}
         >
           <Text style={form[field] ? styles.selectText : styles.selectPlaceholder}>
-            {displayVal}
+            {form[field] ? labelFor(field, form[field]) : placeholder}
           </Text>
           <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
         </Pressable>
@@ -383,28 +383,28 @@ export default function EditListingScreen() {
         {/* Basic Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.post.stepBasicInfo}</Text>
-          {renderPickerButton(t.post.make, 'make', t.post.selectMake)}
-          {renderInput(t.post.model, 'model', { placeholder: t.post.enterModel })}
+          {renderPickerButton(t.post.make + ' *', 'make', t.post.selectMake)}
+          {renderPickerButton(t.post.model + ' *', 'model', t.post.enterModel)}
           {renderInput(t.post.variant, 'variant', { placeholder: t.post.variantPlaceholder })}
-          {renderInput(t.post.year, 'year', { placeholder: '2020', keyboardType: 'numeric' })}
-          {renderInput(t.post.price, 'price', { placeholder: '15000', keyboardType: 'numeric' })}
-          {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'number-pad' })}
-          {renderPickerButton(t.post.condition, 'condition', t.post.selectCondition)}
-          {renderPickerButton(t.post.vehicleType, 'vehicleType', t.post.selectType)}
+          {renderPickerButton(t.post.year + ' *', 'year', '2020')}
+          {renderInput(t.post.price + ' *', 'price', { placeholder: '15000', keyboardType: 'number-pad' })}
+          {renderInput(form.condition === 'NEW' ? t.post.mileage : t.post.mileage + ' *', 'mileage', { placeholder: '50000', keyboardType: 'number-pad' })}
+          {renderPickerButton(t.post.condition + ' *', 'condition', t.post.selectCondition)}
+          {renderPickerButton(t.post.vehicleType + ' *', 'vehicleType', t.post.selectType)}
         </View>
 
         {/* Technical Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.post.stepDetails}</Text>
-          {renderPickerButton(t.post.fuelType, 'fuelType', t.post.selectFuelType)}
-          {renderPickerButton(t.post.transmission, 'transmission', t.post.selectTransmission)}
+          {renderPickerButton(t.post.fuelType + ' *', 'fuelType', t.post.selectFuelType)}
+          {renderPickerButton(t.post.transmission + ' *', 'transmission', t.post.selectTransmission)}
           {renderPickerButton(t.post.drivetrain, 'drivetrain', t.post.selectDrivetrain)}
-          {renderInput(t.post.engineSize, 'engineSize', { placeholder: '1998', keyboardType: 'numeric' })}
-          {renderInput(t.post.horsepower, 'horsePower', { placeholder: '150', keyboardType: 'numeric' })}
-          {renderInput(t.post.color, 'color', { placeholder: t.post.colorPlaceholder })}
-          {renderInput(t.post.interiorColor, 'interiorColor', { placeholder: t.post.interiorColorPlaceholder })}
-          {renderInput(t.post.doors, 'doors', { placeholder: '4', keyboardType: 'numeric' })}
-          {renderInput(t.post.seats, 'seats', { placeholder: '5', keyboardType: 'numeric' })}
+          {renderPickerButton(t.post.engineSize, 'engineSize', `2.0 ${t.formatters.litre}`)}
+          {renderInput(t.post.horsepower, 'horsePower', { placeholder: '150', keyboardType: 'number-pad' })}
+          {renderPickerButton(t.post.color, 'color', t.post.colorPlaceholder)}
+          {renderPickerButton(t.post.interiorColor, 'interiorColor', t.post.interiorColorPlaceholder)}
+          {renderPickerButton(t.post.doors, 'doors', '4')}
+          {renderPickerButton(t.post.seats, 'seats', '5')}
         </View>
 
         {/* Description & Features */}
@@ -479,8 +479,7 @@ export default function EditListingScreen() {
         {/* Contact & Location */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.post.contactAndLocation}</Text>
-          {renderInput(t.post.location, 'location', { placeholder: t.post.locationPlaceholder })}
-          {renderInput(t.post.city, 'city', { placeholder: t.post.cityPlaceholder })}
+          {renderPickerButton(t.post.city + ' *', 'location', t.post.cityPlaceholder)}
           {renderInput(t.post.phone, 'contactPhone', { placeholder: t.post.phonePlaceholder, keyboardType: 'phone-pad' })}
           {renderInput(t.post.email, 'contactEmail', { placeholder: t.post.emailContactPlaceholder, keyboardType: 'email-address' })}
         </View>
@@ -515,58 +514,16 @@ export default function EditListingScreen() {
         </Pressable>
       </View>
 
-      {/* Picker Overlay */}
-      {pickerVisible && (
-        <View style={StyleSheet.absoluteFill}>
-          <Pressable style={styles.overlay} onPress={() => setPickerVisible(false)} />
-          <View style={styles.pickerModal}>
-            <View style={styles.pickerHeader}>
-              <Text style={styles.pickerTitle}>{(() => {
-                const pickerTitleMap: Record<string, string> = {
-                  make: t.post.make, vehicleType: t.post.vehicleType, condition: t.post.condition,
-                  fuelType: t.post.fuelType, transmission: t.post.transmission, drivetrain: t.post.drivetrain,
-                };
-                return pickerTitleMap[pickerField] || formatEnum(pickerField);
-              })()}</Text>
-              <Pressable onPress={() => setPickerVisible(false)} style={styles.pickerCloseBtn}>
-                <Ionicons name="close" size={20} color={COLORS.text} />
-              </Pressable>
-            </View>
-            <ScrollView style={styles.pickerList}>
-              {getPickerOptions().map((opt, idx) => (
-                <React.Fragment key={opt.value}>
-                  {pickerField === 'make' && idx === (
-                    form.vehicleType === VehicleType.MOTORCYCLE
-                      ? POPULAR_MOTORCYCLE_MAKES.length
-                      : form.vehicleType === VehicleType.TRUCK
-                        ? POPULAR_TRUCK_MAKES.length
-                        : POPULAR_MAKE_NAMES.length
-                  ) && (
-                    <View style={{ height: 1, backgroundColor: '#e0e0e0', marginVertical: 8 }} />
-                  )}
-                  <Pressable
-                    style={styles.pickerItem}
-                    onPress={() => {
-                      updateForm(pickerField as keyof EditFormData, opt.value);
-                      setPickerVisible(false);
-                    }}
-                  >
-                    <Text style={[
-                      styles.pickerItemText,
-                      form[pickerField as keyof EditFormData] === opt.value && styles.pickerItemSelected,
-                    ]}>
-                      {opt.label}
-                    </Text>
-                    {form[pickerField as keyof EditFormData] === opt.value && (
-                      <Ionicons name="checkmark" size={20} color={COLORS.primary} />
-                    )}
-                  </Pressable>
-                </React.Fragment>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      )}
+      <PickerSheet
+        visible={pickerField !== null}
+        title={pickerField ? titles[pickerField] : ''}
+        options={pickerField ? getOptions(pickerField) : []}
+        selected={pickerField ? form[pickerField] : ''}
+        onSelect={(value) => pickerField && updateForm(pickerField, value)}
+        onClear={pickerField && OPTIONAL_PICKERS.includes(pickerField) ? () => updateForm(pickerField, '') : undefined}
+        onClose={() => setPickerField(null)}
+        separatorAfter={pickerField === 'make' ? popularMakeCount : undefined}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -672,26 +629,4 @@ const styles = StyleSheet.create({
   saveProgressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saveProgressText: { color: COLORS.white, fontSize: FONT_SIZE.xs },
 
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
-  pickerModal: {
-    position: 'absolute', bottom: 0, left: 0, right: 0, maxHeight: '60%',
-    backgroundColor: COLORS.white, borderTopLeftRadius: BORDER_RADIUS['2xl'], borderTopRightRadius: BORDER_RADIUS['2xl'],
-  },
-  pickerHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.borderZinc,
-  },
-  pickerTitle: { fontSize: FONT_SIZE.lg, fontWeight: '500', color: COLORS.text },
-  pickerCloseBtn: {
-    width: 32, height: 32, borderRadius: BORDER_RADIUS.full,
-    backgroundColor: COLORS.zinc100, alignItems: 'center', justifyContent: 'center',
-  },
-  pickerList: { maxHeight: 400 },
-  pickerItem: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 14, paddingHorizontal: SPACING.md,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.borderZinc,
-  },
-  pickerItemText: { fontSize: FONT_SIZE.md, color: COLORS.text },
-  pickerItemSelected: { color: COLORS.primary, fontWeight: '600' },
 });

@@ -67,6 +67,7 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xxl,
     fontWeight: '500',
     color: COLORS.text,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: FONT_SIZE.md,

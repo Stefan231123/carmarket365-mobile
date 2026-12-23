@@ -5,6 +5,8 @@ import { useAuth } from '../../src/context/AuthContext';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { useLocationName } from '../../src/hooks/useLocationName';
+import { useWebPage } from '../../src/hooks/useWebPage';
 import { ModalInset } from '../../src/components/ModalInset';
 import { LANGUAGE_OPTIONS } from '../../src/i18n';
 
@@ -27,11 +29,12 @@ export default function ProfileScreen() {
   const [langModalVisible, setLangModalVisible] = useState(false);
 
   // Open a website content page inside the in-app browser, in the current language.
-  const openPage = (path: string, title: string) =>
-    router.push({
-      pathname: '/webview',
-      params: { url: `https://www.carmarket365.com${path}?lang=${language}`, title },
-    });
+  const openPage = useWebPage();
+  const locationName = useLocationName();
+  const hasDealerDetails = !!(
+    user?.dealerAddress || user?.dealerCity || user?.dealerPhoneNumber || user?.dealerWebsite
+    || user?.dealerDescription || user?.dealerWorkingHours?.length || user?.dealerServices?.length
+  );
 
   if (!isAuthenticated) {
     return (
@@ -91,7 +94,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Dealer Info Card */}
-      {user?.role === 'DEALER' && (
+      {user?.role === 'DEALER' && hasDealerDetails && (
         <View style={styles.menuCard}>
           <Text style={styles.menuSectionTitle}>{t.profile.dealerInfo}</Text>
 
@@ -101,7 +104,7 @@ export default function ProfileScreen() {
                 <Ionicons name="location-outline" size={16} color={COLORS.textMuted} />
               </View>
               <Text style={styles.dealerInfoText}>
-                {[user.dealerAddress, user.dealerCity, user.dealerRegion].filter(Boolean).join(', ')}
+                {[user.dealerAddress, locationName(user.dealerCity), user.dealerRegion].filter(Boolean).join(', ')}
               </Text>
             </View>
           ) : null}
@@ -178,8 +181,6 @@ export default function ProfileScreen() {
 
       <View style={styles.menuCard}>
         <Text style={styles.menuSectionTitle}>{t.more.resources}</Text>
-        <MenuItem icon="cash-outline" label={t.more.financing} onPress={() => openPage('/financing', t.more.financing)} />
-        <MenuItem icon="shield-outline" label={t.more.insurance} onPress={() => openPage('/insurance', t.more.insurance)} />
         <MenuItem icon="star-outline" label={t.more.carReviews} onPress={() => openPage('/car-reviews', t.more.carReviews)} />
         <MenuItem icon="ribbon-outline" label={t.more.safetyTips} onPress={() => openPage('/safety-tips', t.more.safetyTips)} />
       </View>

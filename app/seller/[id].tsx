@@ -9,8 +9,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
 import { CarCard } from '../../src/components/CarCard';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { useLocationName } from '../../src/hooks/useLocationName';
 import { useSavedCarIds, useToggleSave } from '../../src/hooks/useSaveCar';
 import { LOCALE_MAP } from '../../src/i18n';
+import { formatCount } from '../../src/utils/formatters';
 
 const GET_SELLER_LISTINGS = gql`
   query GetSellerListings($filters: CarFilterInput) {
@@ -35,6 +37,7 @@ export default function SellerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t, language } = useLanguage();
+  const locationName = useLocationName();
   const locale = LOCALE_MAP[language];
   const { data, loading, error, refetch } = useQuery(GET_SELLER_LISTINGS, {
     variables: { filters: { sellerId: id } },
@@ -137,7 +140,7 @@ export default function SellerProfileScreen() {
                   <View style={styles.detailRow}>
                     <Ionicons name="location-outline" size={16} color={COLORS.textMuted} />
                     <Text style={styles.detailText}>
-                      {[seller.dealerAddress, seller.dealerCity, seller.dealerRegion].filter(Boolean).join(', ')}
+                      {[seller.dealerAddress, locationName(seller.dealerCity), seller.dealerRegion].filter(Boolean).join(', ')}
                     </Text>
                   </View>
                 )}
@@ -174,7 +177,7 @@ export default function SellerProfileScreen() {
           <View style={styles.listingsHeader}>
             <Text style={styles.listingsTitle}>{t.sellerProfile.allListings}</Text>
             <Text style={styles.listingsCount}>
-              {t.sellerProfile.listingsCount.replace('{count}', String(cars.length))}
+              {formatCount(cars.length, t.sellerProfile.listingsCountOne, t.sellerProfile.listingsCount, language)}
             </Text>
           </View>
         </View>

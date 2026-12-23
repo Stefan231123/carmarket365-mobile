@@ -8,6 +8,7 @@ import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/t
 import { CarCard } from '../../src/components/CarCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { formatCount } from '../../src/utils/formatters';
 import { useToggleSave } from '../../src/hooks/useSaveCar';
 
 const GET_SAVED_CARS = gql`
@@ -77,7 +78,7 @@ export default function SavedScreen() {
 
 function SavedCarsList() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { data, loading, error, refetch } = useQuery(GET_SAVED_CARS, { fetchPolicy: 'cache-and-network' });
   const { toggleSave } = useToggleSave();
   const [refreshing, setRefreshing] = React.useState(false);
@@ -135,7 +136,7 @@ function SavedCarsList() {
       ListHeaderComponent={
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{t.saved.title}</Text>
-          <Text style={styles.headerCount}>{t.saved.carsCount.replace('{count}', String(cars.length))}</Text>
+          <Text style={styles.headerCount}>{formatCount(cars.length, t.saved.carsCountOne, t.saved.carsCount, language)}</Text>
         </View>
       }
       ListEmptyComponent={

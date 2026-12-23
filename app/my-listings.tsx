@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet, Pressable, ActivityIndicator, RefreshControl, Alert, Image,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/them
 import { formatPrice, formatMileage, formatTimeAgo, translateEnum } from '../src/utils/formatters';
 import { useLanguage } from '../src/context/LanguageContext';
 import { LOCALE_MAP } from '../src/i18n';
+import { describeError } from '../src/utils/describe-error';
 
 const GET_MY_LISTINGS = gql`
   query GetMyListings {
@@ -30,7 +31,6 @@ const GET_MY_LISTINGS = gql`
       inquiryCount
       createdAt
       soldAt
-      expiresAt
       images {
         id
         url
@@ -44,15 +44,6 @@ const GET_MY_LISTINGS = gql`
 const DELETE_CAR = gql`
   mutation DeleteCar($id: String!) {
     deleteCar(id: $id)
-  }
-`;
-
-const RENEW_LISTING = gql`
-  mutation RenewListing($carId: String!) {
-    renewListing(carId: $carId) {
-      id
-      expiresAt
-    }
   }
 `;
 
@@ -74,25 +65,21 @@ function getMainImage(images: any[]): string | null {
 
 export default function MyListingsScreen() {
   const router = useRouter();
-  const { renew } = useLocalSearchParams<{ renew?: string }>();
   const { t, language } = useLanguage();
   const locale = LOCALE_MAP[language];
   const { data, loading, error, refetch } = useQuery(GET_MY_LISTINGS, { fetchPolicy: 'cache-and-network' });
   const [deleteCar] = useMutation(DELETE_CAR);
   const [updateCar] = useMutation(UPDATE_CAR);
-  const [renewListing] = useMutation(RENEW_LISTING);
   const [refreshing, setRefreshing] = useState(false);
 
   const listings = (data as any)?.getMyListings || [];
 
-  useEffect(() => {
-    if (renew && listings.length > 0) {
-      const car = listings.find((c: any) => c.id === renew);
-      if (car) {
-        handleRenew(renew, `${car.year} ${car.make} ${car.model}`);
-      }
-    }
-  }, [renew, listings.length]);
+  // Coming back from the edit screen: show the new price and photos.
+  useFocusEffect(
+    useCallback(() => {
+      refetch().catch(() => {});
+    }, [refetch]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -114,7 +101,7 @@ export default function MyListingsScreen() {
               await deleteCar({ variables: { id } });
               await refetch();
             } catch (err: any) {
-              Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+              Alert.alert(t.common.error, describeError(err, t));
             }
           },
         },
@@ -132,33 +119,11 @@ export default function MyListingsScreen() {
             await updateCar({ variables: { id, input: { isAvailable: false } } });
             await refetch();
           } catch (err: any) {
-            Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+            Alert.alert(t.common.error, describeError(err, t));
           }
         },
       },
     ]);
-  };
-
-  const handleRenew = (id: string, title: string) => {
-    Alert.alert(
-      t.myListings.renewListing,
-      t.myListings.renewConfirm.replace('{title}', title),
-      [
-        { text: t.common.cancel, style: 'cancel' },
-        {
-          text: t.myListings.renew,
-          onPress: async () => {
-            try {
-              await renewListing({ variables: { carId: id } });
-              await refetch();
-              Alert.alert(t.myListings.renewListing, t.myListings.renewSuccess);
-            } catch (err: any) {
-              Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
-            }
-          },
-        },
-      ],
-    );
   };
 
   const handleReactivate = async (id: string) => {
@@ -166,7 +131,7 @@ export default function MyListingsScreen() {
       await updateCar({ variables: { id, input: { isAvailable: true } } });
       await refetch();
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     }
   };
 
@@ -232,10 +197,6 @@ export default function MyListingsScreen() {
         const imageUrl = getMainImage(item.images);
         const isSold = !item.isAvailable || !!item.soldAt;
         const title = `${item.year} ${item.make} ${item.model}`;
-        const daysLeft = item.expiresAt
-          ? Math.max(0, Math.ceil((new Date(item.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-          : null;
-        const isExpiringSoon = daysLeft !== null && daysLeft <= 3;
 
         return (
           <Pressable style={styles.card} onPress={() => router.push(`/car/${item.id}`)}>
@@ -269,18 +230,8 @@ export default function MyListingsScreen() {
                     <Ionicons name="heart-outline" size={14} color={COLORS.textMuted} />
                     <Text style={styles.statText}>{item.favoriteCount}</Text>
                   </View>
-                  <Text style={styles.timeAgo}>{formatTimeAgo(item.createdAt, t.formatters)}</Text>
+                  <Text style={styles.timeAgo}>{formatTimeAgo(item.createdAt, t.formatters, locale)}</Text>
                 </View>
-                {!isSold && daysLeft !== null && (
-                  <View style={[styles.expiryRow, isExpiringSoon && styles.expiryRowUrgent]}>
-                    <Ionicons name="time-outline" size={12} color={isExpiringSoon ? COLORS.error : COLORS.textMuted} />
-                    <Text style={[styles.expiryText, isExpiringSoon && styles.expiryTextUrgent]}>
-                      {daysLeft === 0
-                        ? t.myListings.expiresToday
-                        : t.myListings.expiresInDays.replace('{days}', String(daysLeft))}
-                    </Text>
-                  </View>
-                )}
               </View>
             </View>
             <View style={styles.actions}>
@@ -290,9 +241,9 @@ export default function MyListingsScreen() {
                     <Ionicons name="create-outline" size={16} color={COLORS.primary} />
                     <Text style={[styles.actionText, { color: COLORS.primary }]}>{t.common.edit}</Text>
                   </Pressable>
-                  <Pressable style={styles.actionButton} onPress={() => handleRenew(item.id, title)}>
-                    <Ionicons name="refresh-outline" size={16} color={isExpiringSoon ? COLORS.error : COLORS.success} />
-                    <Text style={[styles.actionText, { color: isExpiringSoon ? COLORS.error : COLORS.success }]}>{t.myListings.renew}</Text>
+                  <Pressable style={styles.actionButton} onPress={() => handleMarkSold(item.id)}>
+                    <Ionicons name="checkmark-done-outline" size={16} color={COLORS.success} />
+                    <Text style={[styles.actionText, { color: COLORS.success }]} numberOfLines={1}>{t.myListings.soldAction}</Text>
                   </Pressable>
                   <Pressable style={styles.actionButton} onPress={() => handleDelete(item.id, title)}>
                     <Ionicons name="trash-outline" size={16} color={COLORS.error} />
@@ -382,8 +333,4 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginTop: SPACING.sm,
   },
   postButtonText: { color: COLORS.white, fontSize: FONT_SIZE.sm, fontWeight: '500' },
-  expiryRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 },
-  expiryRowUrgent: {},
-  expiryText: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  expiryTextUrgent: { color: COLORS.error, fontWeight: '600' },
 });

@@ -12,6 +12,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
 import { uploadAvatar } from '../src/utils/s3-upload';
 import { useLanguage } from '../src/context/LanguageContext';
+import { describeError } from '../src/utils/describe-error';
 
 const UPDATE_PROFILE = gql`
   mutation UpdateProfile(
@@ -102,7 +103,7 @@ export default function EditProfileScreen() {
       const variables: Record<string, string | undefined> = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        phone: phone.trim() || undefined,
+        phone: phone.trim(),
         avatarUrl: finalAvatarUrl || undefined,
       };
 
@@ -120,7 +121,7 @@ export default function EditProfileScreen() {
       Alert.alert(t.common.success, t.editProfile.profileUpdated);
       router.back();
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     }
   };
 
@@ -147,7 +148,7 @@ export default function EditProfileScreen() {
       setConfirmPassword('');
       setShowPasswordSection(false);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     }
   };
 
