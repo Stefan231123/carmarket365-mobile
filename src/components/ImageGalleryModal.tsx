@@ -120,6 +120,7 @@ export function ImageGalleryModal({
       animationType="fade"
       statusBarTranslucent
       onShow={handleShow}
+      onRequestClose={onClose}
     >
       <View style={styles.container}>
         {/* Top bar */}

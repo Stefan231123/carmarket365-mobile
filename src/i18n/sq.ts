@@ -409,7 +409,7 @@ export const sq: MobileTranslations = {
     accountExists: 'Një llogari me këtë email tashmë ekziston',
     somethingWentWrong: 'Diçka shkoi keq. Provoni përsëri.',
     signInFailed: 'Kyçja dështoi. Provoni përsëri.',
-    passwordPlaceholderRegister: 'Min 8 karaktere, shkronjë e madhe, e vogël, numër',
+    passwordPlaceholderRegister: 'Min 8 karaktere, e madhe, e vogël, numër',
     repeatPassword: 'Përsëritni fjalëkalimin',
     continueWithGoogle: 'Vazhdo me Google',
     continueWithApple: 'Vazhdo me Apple',

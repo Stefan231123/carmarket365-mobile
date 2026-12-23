@@ -10,6 +10,7 @@ import { useQuery } from '@apollo/client/react';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
 import { formatEnum, translateEnum } from '../../src/utils/formatters';
 import { CarCard } from '../../src/components/CarCard';
+import { ModalInset } from '../../src/components/ModalInset';
 import { CarFilter } from '../../src/types';
 import {
   CAR_MAKES, CAR_MODELS_BY_MAKE, POPULAR_MAKE_NAMES,
@@ -698,8 +699,9 @@ export default function SearchScreen() {
       )}
 
       {/* ── Filter Modal (Advanced Search) ── */}
-      <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={filtersVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setFiltersVisible(false)}>
         <View style={styles.modalContainer}>
+          <ModalInset edge="top" />
           <View style={styles.modalHeader}>
             <Pressable onPress={() => setFiltersVisible(false)} style={styles.modalHeaderBtn}>
               <Text style={styles.modalCancel}>{t.common.cancel}</Text>
@@ -952,12 +954,14 @@ export default function SearchScreen() {
               <Text style={styles.applyButtonText}>{t.search.showResults}</Text>
             </Pressable>
           </View>
+          <ModalInset edge="bottom" />
         </View>
       </Modal>
 
       {/* ── Picker Modal ── */}
-      <Modal visible={pickerVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={pickerVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPickerVisible(false)}>
         <View style={styles.modalContainer}>
+          <ModalInset edge="top" />
           <View style={styles.modalHeader}>
             <Pressable onPress={() => setPickerVisible(false)} style={styles.modalHeaderBtn}>
               <Text style={styles.modalCancel}>{t.common.cancel}</Text>
@@ -980,6 +984,7 @@ export default function SearchScreen() {
           </View>
           <FlatList
             data={getPickerOptions()}
+            ListFooterComponent={<ModalInset edge="bottom" />}
             keyExtractor={(item) => item.value}
             renderItem={({ item, index }) => {
               const currentVal = pickerField === 'sortBy'

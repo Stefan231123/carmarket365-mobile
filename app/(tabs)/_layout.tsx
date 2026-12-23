@@ -6,6 +6,7 @@ import { useQuery } from '@apollo/client/react';
 import { COLORS, FONT_SIZE, SPACING, BORDER_RADIUS } from '../../src/constants/theme';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useAuth } from '../../src/context/AuthContext';
+import { ModalInset } from '../../src/components/ModalInset';
 import { LANGUAGE_OPTIONS } from '../../src/i18n';
 import { GET_UNREAD_MESSAGE_COUNT } from '../../src/graphql/messaging';
 
@@ -115,7 +116,8 @@ export default function TabLayout() {
       </Tabs>
 
       {/* Language Selector Modal */}
-      <Modal visible={langModalVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={langModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setLangModalVisible(false)}>
+        <ModalInset edge="top" />
         <View style={styles.langModal}>
           <View style={styles.langModalHeader}>
             <Pressable onPress={() => setLangModalVisible(false)}>
