@@ -28,7 +28,7 @@ export default function TabLayout() {
     <>
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: COLORS.black,
+          tabBarActiveTintColor: COLORS.primary,
           tabBarInactiveTintColor: COLORS.zinc400,
           tabBarStyle: {
             backgroundColor: COLORS.white,
@@ -42,7 +42,7 @@ export default function TabLayout() {
             fontWeight: '500',
           },
           headerStyle: {
-            backgroundColor: COLORS.black,
+            backgroundColor: COLORS.bar,
           },
           headerTintColor: COLORS.white,
           headerTitleStyle: {

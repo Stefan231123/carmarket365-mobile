@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.zinc100,
   },
   vehicleTypeBtnActive: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
   },
   vehicleTypeBtnText: {
     fontSize: FONT_SIZE.sm,
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
 
   // Search button
   searchButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     flexDirection: 'row',

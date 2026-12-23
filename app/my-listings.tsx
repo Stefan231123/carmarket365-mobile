@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: FONT_SIZE.md, color: COLORS.textMuted, fontWeight: '600' },
   emptySubText: { fontSize: FONT_SIZE.sm, color: COLORS.textMuted },
   postButton: {
-    backgroundColor: COLORS.black, borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.full,
     paddingHorizontal: SPACING.lg, height: 44,
     alignItems: 'center', justifyContent: 'center', marginTop: SPACING.sm,
   },

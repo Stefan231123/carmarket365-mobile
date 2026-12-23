@@ -670,12 +670,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.zinc200,
     alignItems: 'center', justifyContent: 'center',
   },
-  progressDotActive: { backgroundColor: COLORS.black },
+  progressDotActive: { backgroundColor: COLORS.primary },
   progressDotText: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
   progressDotTextActive: { color: COLORS.white },
   progressLabel: { fontSize: FONT_SIZE.xs, color: COLORS.text, fontWeight: '500', marginLeft: 4, marginRight: 4 },
   progressLine: { width: 20, height: 2, backgroundColor: COLORS.zinc200, marginHorizontal: 4 },
-  progressLineActive: { backgroundColor: COLORS.black },
+  progressLineActive: { backgroundColor: COLORS.primary },
 
   // Body
   body: { flex: 1 },
@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 6,
     borderRadius: BORDER_RADIUS.full, backgroundColor: COLORS.zinc100,
   },
-  chipActive: { backgroundColor: COLORS.black },
+  chipActive: { backgroundColor: COLORS.primary },
   chipText: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
   chipTextActive: { color: COLORS.white, fontWeight: '500' },
 
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
     width: 44, height: 24, borderRadius: 12,
     backgroundColor: COLORS.zinc200, justifyContent: 'center', paddingHorizontal: 2,
   },
-  toggleSwitchActive: { backgroundColor: COLORS.black },
+  toggleSwitchActive: { backgroundColor: COLORS.primary },
   toggleThumb: {
     width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.white,
   },
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
   imageRemove: { position: 'absolute', top: 2, right: 2 },
   mainBadge: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: COLORS.black, paddingVertical: 2, alignItems: 'center',
+    backgroundColor: COLORS.primary, paddingVertical: 2, alignItems: 'center',
   },
   mainBadgeText: { color: COLORS.white, fontSize: 9, fontWeight: '700' },
   addImageButtons: { flexDirection: 'row', gap: SPACING.sm },
@@ -775,12 +775,12 @@ const styles = StyleSheet.create({
   backButtonText: { fontSize: FONT_SIZE.sm, color: COLORS.text, fontWeight: '500' },
   nextButton: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: COLORS.black, borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.full,
     height: 44, paddingHorizontal: 20,
   },
   nextButtonText: { color: COLORS.white, fontSize: FONT_SIZE.sm, fontWeight: '500' },
   submitButton: {
-    backgroundColor: COLORS.black, borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.full,
     height: 44, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center',
   },
   submitButtonText: { color: COLORS.white, fontSize: FONT_SIZE.sm, fontWeight: '500' },

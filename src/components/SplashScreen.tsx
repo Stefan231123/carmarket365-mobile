@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Image } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
+import { COLORS } from '../constants/theme';
 
 export function SplashScreen() {
   const { t } = useLanguage();
@@ -65,7 +66,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: '800',
-    color: '#000000',
+    color: COLORS.text,
     letterSpacing: -0.5,
   },
   subtitle: {
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.2)',
   },
   dotActive: {
-    backgroundColor: '#000000',
+    backgroundColor: COLORS.primary,
     width: 20,
   },
 });

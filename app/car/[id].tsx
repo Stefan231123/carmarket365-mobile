@@ -717,7 +717,7 @@ const styles = StyleSheet.create({
 
   ctaButtons: { gap: 8, marginTop: 4 },
   callButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     flexDirection: 'row',
@@ -796,7 +796,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.full,
   },
   tabActive: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,

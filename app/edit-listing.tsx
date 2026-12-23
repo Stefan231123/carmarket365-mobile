@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 6,
     borderRadius: BORDER_RADIUS.full, backgroundColor: COLORS.zinc100,
   },
-  chipActive: { backgroundColor: COLORS.black },
+  chipActive: { backgroundColor: COLORS.primary },
   chipText: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
   chipTextActive: { color: COLORS.white, fontWeight: '500' },
 
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     width: 44, height: 24, borderRadius: 12,
     backgroundColor: COLORS.zinc200, justifyContent: 'center', paddingHorizontal: 2,
   },
-  toggleSwitchActive: { backgroundColor: COLORS.black },
+  toggleSwitchActive: { backgroundColor: COLORS.primary },
   toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.white },
   toggleThumbActive: { alignSelf: 'flex-end' },
 
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
   imageRemove: { position: 'absolute', top: 2, right: 2 },
   mainBadge: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: COLORS.black, paddingVertical: 2, alignItems: 'center',
+    backgroundColor: COLORS.primary, paddingVertical: 2, alignItems: 'center',
   },
   mainBadgeText: { color: COLORS.white, fontSize: 9, fontWeight: '700' },
   addImageButton: {
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   cancelButtonText: { fontSize: FONT_SIZE.sm, color: COLORS.text, fontWeight: '500' },
   saveButton: {
     flex: 2, height: 48, borderRadius: BORDER_RADIUS.full,
-    backgroundColor: COLORS.black, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
   },
   saveButtonText: { fontSize: FONT_SIZE.sm, color: COLORS.white, fontWeight: '500' },
   buttonDisabled: { opacity: 0.5 },

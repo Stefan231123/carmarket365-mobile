@@ -576,7 +576,7 @@ export default function SearchScreen() {
           disabled={locationLoading}
         >
           {locationLoading ? (
-            <ActivityIndicator size={14} color={COLORS.black} />
+            <ActivityIndicator size={14} color={COLORS.primary} />
           ) : (
             <Ionicons name="location-outline" size={16} color={userLocation ? COLORS.white : COLORS.text} />
           )}
@@ -1054,10 +1054,10 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.full,
   },
   pillButtonText: { fontSize: FONT_SIZE.sm, color: COLORS.text, fontWeight: '500' },
-  pillButtonActive: { backgroundColor: COLORS.black },
+  pillButtonActive: { backgroundColor: COLORS.primary },
   pillButtonTextActive: { color: COLORS.white },
   filterBadge: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     width: 18, height: 18,
     alignItems: 'center', justifyContent: 'center',
@@ -1079,7 +1079,7 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.full,
   },
   layoutToggleBtnActive: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1, shadowRadius: 2, elevation: 1,
   },
@@ -1233,7 +1233,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.zinc100,
     marginRight: SPACING.xs,
   },
-  presetChipActive: { backgroundColor: COLORS.black },
+  presetChipActive: { backgroundColor: COLORS.primary },
   presetChipText: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
   presetChipTextActive: { color: COLORS.white, fontWeight: '600' },
 
@@ -1258,7 +1258,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.borderZinc,
   },
   applyButton: {
-    backgroundColor: COLORS.black,
+    backgroundColor: COLORS.primary,
     borderRadius: BORDER_RADIUS.full,
     height: 48,
     alignItems: 'center', justifyContent: 'center',
