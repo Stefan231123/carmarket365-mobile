@@ -201,7 +201,7 @@ export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }
         )}
         {car.condition === 'CERTIFIED' && (
           <View style={[styles.conditionBadge, { backgroundColor: COLORS.primary }]}>
-            <Text style={styles.conditionText}>{t.carDetail.certifiedPreOwned}</Text>
+            <Text style={styles.conditionText} numberOfLines={1}>{t.enums.conditions.certified}</Text>
           </View>
         )}
         {car.isFeatured && car.condition !== 'NEW' && car.condition !== 'CERTIFIED' && (
@@ -341,6 +341,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
+    maxWidth: '62%', // stays clear of the heart button
     borderRadius: BORDER_RADIUS.full,
     paddingHorizontal: 10,
     paddingVertical: 2,

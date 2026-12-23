@@ -5,6 +5,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { ModalInset } from '../../src/components/ModalInset';
 import { LANGUAGE_OPTIONS } from '../../src/i18n';
 
 function MenuItem({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
@@ -209,7 +210,8 @@ export default function ProfileScreen() {
       </Pressable>
 
       {/* Language Selector Modal */}
-      <Modal visible={langModalVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={langModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setLangModalVisible(false)}>
+        <ModalInset edge="top" />
         <View style={styles.langModal}>
           <View style={styles.langModalHeader}>
             <Pressable onPress={() => setLangModalVisible(false)}>

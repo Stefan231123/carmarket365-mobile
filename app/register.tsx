@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView, Switch, Image } from 'react-native';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/context/AuthContext';
 import { useLanguage } from '../src/context/LanguageContext';
@@ -94,11 +95,13 @@ export default function RegisterScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      {/* White header: Android needs dark clock and battery icons here */}
+      {Platform.OS === 'android' && <StatusBar style="dark" />}
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Logo */}
         <View style={styles.logoSection}>
           <View style={styles.logoRow}>
-            <Image source={require('../assets/cm-logo.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
+            <Image source={require('../assets/logo-emblem.png')} style={{ width: 64, height: 36 }} resizeMode="contain" />
             <Text style={styles.logoText}>CarMarket365</Text>
           </View>
         </View>

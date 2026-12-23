@@ -12,6 +12,11 @@ import { SplashScreen } from '../src/components/SplashScreen';
 import { OnboardingScreen } from '../src/components/OnboardingScreen';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 
+// A link that opens the app from closed still gets a back button to the home screen.
+export const unstable_settings = {
+  initialRouteName: '(tabs)',
+};
+
 // Bump the version suffix to re-show onboarding after content changes
 const ONBOARDING_KEY = 'carmarket365_onboarding_v1';
 

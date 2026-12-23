@@ -529,7 +529,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       {/* ── Picker Modal ── */}
-      <Modal visible={pickerModal.visible} transparent animationType="slide">
+      <Modal visible={pickerModal.visible} transparent animationType="slide" onRequestClose={() => setPickerModal(p => ({ ...p, visible: false }))}>
         <Pressable style={styles.modalOverlay} onPress={() => setPickerModal(p => ({ ...p, visible: false }))}>
           <Pressable style={styles.modalContent} onPress={() => {}}>
             <View style={styles.modalHeader}>
