@@ -160,6 +160,8 @@ export default {
         },
       ],
       'expo-apple-authentication',
+      // iOS 27 / Xcode 27 support; see the file for details.
+      './plugins/with-ios-scene-lifecycle',
     ],
   },
 };
