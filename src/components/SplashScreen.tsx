@@ -31,7 +31,7 @@ export function SplashScreen() {
           { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
         ]}
       >
-        <Image source={require('../../assets/cm-logo.png')} style={styles.logo} resizeMode="contain" />
+        <Image source={require('../../assets/logo-emblem.png')} style={styles.logo} resizeMode="contain" />
         <Text style={styles.title}>CarMarket365</Text>
         <Text style={styles.subtitle}>{t.common.splashTagline}</Text>
       </Animated.View>
@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   logo: {
-    width: 132,
-    height: 132,
+    width: 230,
+    height: 130,
   },
   title: {
     fontSize: 32,
