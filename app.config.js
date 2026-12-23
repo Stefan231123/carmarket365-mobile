@@ -94,7 +94,9 @@ export default {
     android: {
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#ffffff',
+        backgroundImage: './assets/adaptive-background.png',
+        monochromeImage: './assets/monochrome-icon.png',
+        backgroundColor: '#071A36',
       },
       edgeToEdgeEnabled: true,
       package: 'com.carmarket.app',
@@ -127,7 +129,8 @@ export default {
       [
         'expo-notifications',
         {
-          icon: './assets/icon.png',
+          // Android draws only this image's transparency, so it must be a white cut-out.
+          icon: './assets/notification-icon.png',
           color: '#2563eb',
         },
       ],
