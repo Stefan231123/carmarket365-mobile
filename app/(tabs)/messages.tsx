@@ -5,6 +5,9 @@ import { useQuery } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { usePullToRefresh } from '../../src/hooks/usePullToRefresh';
+import { LOCALE_MAP } from '../../src/i18n';
+import { formatMessageTime } from '../../src/utils/formatters';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../../src/constants/theme';
 import { GET_MY_CONVERSATIONS, MConversation, MParticipant } from '../../src/graphql/messaging';
 
@@ -14,25 +17,17 @@ function initials(p?: MParticipant): string {
   return n.split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
 }
 
-function timeLabel(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay
-    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString([], { day: '2-digit', month: 'short' });
-}
-
 export default function MessagesScreen() {
   const { user, isAuthenticated } = useAuth();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const { data, loading, refetch } = useQuery<{ getMyConversations: MConversation[] }>(GET_MY_CONVERSATIONS, {
     skip: !isAuthenticated,
     pollInterval: 5000,
     fetchPolicy: 'cache-and-network',
   });
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
   if (!isAuthenticated) {
     return (
@@ -54,7 +49,7 @@ export default function MessagesScreen() {
       style={styles.list}
       data={conversations}
       keyExtractor={(c) => c.id}
-      refreshControl={<RefreshControl refreshing={loading && conversations.length > 0} onRefresh={() => refetch()} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       ListEmptyComponent={
         loading ? (
           <View style={styles.center}><ActivityIndicator color={COLORS.primary} /></View>
@@ -70,11 +65,11 @@ export default function MessagesScreen() {
         const carLabel = item.car ? `${item.car.year} ${item.car.make} ${item.car.model}` : '';
         return (
           <Pressable style={styles.row} onPress={() => router.push(`/conversation/${item.id}`)}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{initials(o)}</Text></View>
+            <View style={styles.avatar}>{o.name ? <Text style={styles.avatarText}>{initials(o)}</Text> : <Ionicons name="person" size={20} color={COLORS.zinc400} />}</View>
             <View style={styles.rowBody}>
               <View style={styles.rowTop}>
-                <Text style={styles.name} numberOfLines={1}>{o.name || t.messages.title}</Text>
-                <Text style={styles.time}>{timeLabel(item.lastMessageAt)}</Text>
+                <Text style={styles.name} numberOfLines={1}>{o.name || (o.id === item.seller.id ? t.messages.seller : t.messages.buyer)}</Text>
+                <Text style={styles.time}>{formatMessageTime(item.lastMessageAt, LOCALE_MAP[language])}</Text>
               </View>
               <View style={styles.rowTop}>
                 <Text style={styles.sub} numberOfLines={1}>{carLabel}</Text>

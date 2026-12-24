@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl, Modal, FlatList, Image,
+  View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, RefreshControl, FlatList, Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,11 +11,15 @@ import { CarCard } from '../../src/components/CarCard';
 import { useSavedCarIds, useToggleSave } from '../../src/hooks/useSaveCar';
 import { useLanguage } from '../../src/context/LanguageContext';
 import {
-  CAR_MAKES, CAR_MODELS_BY_MAKE, POPULAR_MAKE_NAMES,
+  CAR_MAKES_SORTED, CAR_MODELS_BY_MAKE, POPULAR_MAKE_NAMES,
   MOTORCYCLE_MAKES_SORTED, POPULAR_MOTORCYCLE_MAKES, getMotorcycleModelsForMake,
   TRUCK_MAKES_SORTED, POPULAR_TRUCK_MAKES, getTruckModelsForMake,
 } from '../../src/constants/car-data';
-import { MUNICIPALITIES_MK } from '../../src/constants/locations';
+import { MILEAGE_STEPS, PRICE_STEPS, YEAR_VALUES } from '../../src/constants/listing-options';
+import { LOCALE_MAP } from '../../src/i18n';
+import { formatMileage, formatPrice } from '../../src/utils/formatters';
+import { PickerSheet, PickerOption } from '../../src/components/PickerSheet';
+import { useLocationName, useLocationOptions } from '../../src/hooks/useLocationName';
 
 // ── Data ──────────────────────────────────────────────────────────
 
@@ -71,34 +75,8 @@ const POPULAR_BRANDS = [
   { name: 'Hyundai', color: '#002C5F' },
 ];
 
-const PRICE_FROM_OPTIONS = [
-  { label: '€1,000', value: '1000' },
-  { label: '€5,000', value: '5000' },
-  { label: '€10,000', value: '10000' },
-  { label: '€20,000', value: '20000' },
-  { label: '€30,000', value: '30000' },
-];
-
-const PRICE_TO_OPTIONS = [
-  { label: '€10,000', value: '10000' },
-  { label: '€20,000', value: '20000' },
-  { label: '€30,000', value: '30000' },
-  { label: '€50,000', value: '50000' },
-  { label: '€100,000+', value: '100000' },
-];
-
-const YEAR_OPTIONS = Array.from({ length: 15 }, (_, i) => {
-  const y = new Date().getFullYear() - i;
-  return { label: String(y), value: String(y) };
-});
-
-const MILEAGE_OPTIONS = [
-  { label: '50,000 km', value: '50000' },
-  { label: '100,000 km', value: '100000' },
-  { label: '150,000 km', value: '150000' },
-  { label: '200,000 km', value: '200000' },
-  { label: '300,000 km', value: '300000' },
-];
+const PRICE_OPTIONS = PRICE_STEPS.map((p) => ({ label: formatPrice(p), value: String(p) }));
+const YEAR_OPTIONS = YEAR_VALUES.map((y) => ({ label: String(y), value: String(y) }));
 
 type HomeVehicleType = 'cars' | 'motorbikes' | 'trucks';
 
@@ -106,7 +84,9 @@ type HomeVehicleType = 'cars' | 'motorbikes' | 'trucks';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locationName = useLocationName();
+  const locationOptions = useLocationOptions();
   const { savedIds } = useSavedCarIds();
   const { toggleSave } = useToggleSave();
 
@@ -134,14 +114,14 @@ export default function HomeScreen() {
   const [location, setLocation] = useState('');
 
   // Picker modal state
-  const [pickerModal, setPickerModal] = useState<{
-    visible: boolean;
+  const [picker, setPicker] = useState<{
     title: string;
-    options: { label: string; value: string }[];
+    options: PickerOption[];
     selected: string;
     onSelect: (value: string) => void;
     separatorAfter?: number;
-  }>({ visible: false, title: '', options: [], selected: '', onSelect: () => {} });
+  } | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -151,12 +131,13 @@ export default function HomeScreen() {
 
   const openPicker = (
     title: string,
-    options: { label: string; value: string }[],
+    options: PickerOption[],
     selected: string,
     onSelect: (value: string) => void,
     separatorAfter?: number,
   ) => {
-    setPickerModal({ visible: true, title, options, selected, onSelect, separatorAfter });
+    setPicker({ title, options, selected, onSelect, separatorAfter });
+    setPickerVisible(true);
   };
 
   // Whether the current vehicle tab is motorbikes or trucks
@@ -208,7 +189,7 @@ export default function HomeScreen() {
   // Make list: use motorcycle brands when motorbikes tab is active,
   // truck brands when trucks tab is active, car brands otherwise
   const makeOptions = useMemo(() => {
-    const makes = isMotorbike ? MOTORCYCLE_MAKES_SORTED : isTruck ? TRUCK_MAKES_SORTED : CAR_MAKES;
+    const makes = isMotorbike ? MOTORCYCLE_MAKES_SORTED : isTruck ? TRUCK_MAKES_SORTED : CAR_MAKES_SORTED;
     return makes.map(m => ({ label: m, value: m }));
   }, [isMotorbike, isTruck]);
 
@@ -230,9 +211,10 @@ export default function HomeScreen() {
     return models.map(m => ({ label: m, value: m }));
   }, [make, isMotorbike, isTruck]);
 
-  const locationOptions = useMemo(() => {
-    return MUNICIPALITIES_MK.map(loc => ({ label: loc.label, value: loc.value }));
-  }, []);
+  const mileageOptions = useMemo(
+    () => MILEAGE_STEPS.map((m) => ({ label: formatMileage(m, LOCALE_MAP[language]), value: String(m) })),
+    [language],
+  );
 
   const getDisplayValue = (value: string, options: { label: string; value: string }[], placeholder: string) => {
     if (!value) return placeholder;
@@ -330,10 +312,10 @@ export default function HomeScreen() {
                 <Text style={styles.fieldLabel}>{t.home.priceFrom}</Text>
                 <Pressable
                   style={styles.selectInput}
-                  onPress={() => openPicker(t.home.priceFrom, PRICE_FROM_OPTIONS, priceFrom, setPriceFrom)}
+                  onPress={() => openPicker(t.home.priceFrom, PRICE_OPTIONS, priceFrom, setPriceFrom)}
                 >
                   <Text style={[styles.selectText, !priceFrom && styles.selectPlaceholder]} numberOfLines={1}>
-                    {getDisplayValue(priceFrom, PRICE_FROM_OPTIONS, t.home.minPrice)}
+                    {getDisplayValue(priceFrom, PRICE_OPTIONS, t.home.minPrice)}
                   </Text>
                   <Ionicons name="chevron-down" size={14} color={COLORS.textMuted} />
                 </Pressable>
@@ -342,10 +324,10 @@ export default function HomeScreen() {
                 <Text style={styles.fieldLabel}>{t.home.priceTo}</Text>
                 <Pressable
                   style={styles.selectInput}
-                  onPress={() => openPicker(t.home.priceTo, PRICE_TO_OPTIONS, priceTo, setPriceTo)}
+                  onPress={() => openPicker(t.home.priceTo, PRICE_OPTIONS, priceTo, setPriceTo)}
                 >
                   <Text style={[styles.selectText, !priceTo && styles.selectPlaceholder]} numberOfLines={1}>
-                    {getDisplayValue(priceTo, PRICE_TO_OPTIONS, t.home.maxPrice)}
+                    {getDisplayValue(priceTo, PRICE_OPTIONS, t.home.maxPrice)}
                   </Text>
                   <Ionicons name="chevron-down" size={14} color={COLORS.textMuted} />
                 </Pressable>
@@ -386,10 +368,10 @@ export default function HomeScreen() {
                 <Text style={styles.fieldLabel}>{t.home.mileage}</Text>
                 <Pressable
                   style={styles.selectInput}
-                  onPress={() => openPicker(t.home.mileage, MILEAGE_OPTIONS, mileage, setMileage)}
+                  onPress={() => openPicker(t.home.mileage, mileageOptions, mileage, setMileage)}
                 >
                   <Text style={[styles.selectText, !mileage && styles.selectPlaceholder]} numberOfLines={1}>
-                    {getDisplayValue(mileage, MILEAGE_OPTIONS, t.home.maxMileage)}
+                    {getDisplayValue(mileage, mileageOptions, t.home.maxMileage)}
                   </Text>
                   <Ionicons name="chevron-down" size={14} color={COLORS.textMuted} />
                 </Pressable>
@@ -401,7 +383,7 @@ export default function HomeScreen() {
                   onPress={() => openPicker(t.home.location, locationOptions, location, setLocation)}
                 >
                   <Text style={[styles.selectText, !location && styles.selectPlaceholder]} numberOfLines={1}>
-                    {location || t.home.anyLocation}
+                    {locationName(location) || t.home.anyLocation}
                   </Text>
                   <Ionicons name="chevron-down" size={14} color={COLORS.textMuted} />
                 </Pressable>
@@ -528,57 +510,16 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* ── Picker Modal ── */}
-      <Modal visible={pickerModal.visible} transparent animationType="slide" onRequestClose={() => setPickerModal(p => ({ ...p, visible: false }))}>
-        <Pressable style={styles.modalOverlay} onPress={() => setPickerModal(p => ({ ...p, visible: false }))}>
-          <Pressable style={styles.modalContent} onPress={() => {}}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{pickerModal.title}</Text>
-              <Pressable onPress={() => setPickerModal(p => ({ ...p, visible: false }))}>
-                <Ionicons name="close" size={22} color={COLORS.text} />
-              </Pressable>
-            </View>
-            <ScrollView style={styles.modalScroll}>
-              {/* Clear / Any option */}
-              <Pressable
-                style={[styles.modalOption, !pickerModal.selected && styles.modalOptionSelected]}
-                onPress={() => {
-                  pickerModal.onSelect('');
-                  setPickerModal(p => ({ ...p, visible: false }));
-                }}
-              >
-                <Text style={[styles.modalOptionText, !pickerModal.selected && styles.modalOptionTextSelected]}>
-                  {t.common.any}
-                </Text>
-                {!pickerModal.selected && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
-              </Pressable>
-
-              {pickerModal.options.map((opt, idx) => (
-                <React.Fragment key={opt.value}>
-                  {pickerModal.separatorAfter != null && idx === pickerModal.separatorAfter && (
-                    <View style={{ height: 1, backgroundColor: '#e0e0e0', marginVertical: 8 }} />
-                  )}
-                  <Pressable
-                    style={[styles.modalOption, pickerModal.selected === opt.value && styles.modalOptionSelected]}
-                    onPress={() => {
-                      pickerModal.onSelect(opt.value);
-                      setPickerModal(p => ({ ...p, visible: false }));
-                    }}
-                  >
-                    <Text
-                      style={[styles.modalOptionText, pickerModal.selected === opt.value && styles.modalOptionTextSelected]}
-                      numberOfLines={1}
-                    >
-                      {opt.label}
-                    </Text>
-                    {pickerModal.selected === opt.value && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
-                  </Pressable>
-                </React.Fragment>
-              ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <PickerSheet
+        visible={pickerVisible}
+        title={picker?.title ?? ''}
+        options={picker?.options ?? []}
+        selected={picker?.selected}
+        onSelect={(value) => picker?.onSelect(value)}
+        onClear={() => picker?.onSelect('')}
+        onClose={() => setPickerVisible(false)}
+        separatorAfter={picker?.separatorAfter}
+      />
     </>
   );
 }
@@ -868,52 +809,4 @@ const styles = StyleSheet.create({
   },
 
   // Picker modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: BORDER_RADIUS['2xl'],
-    borderTopRightRadius: BORDER_RADIUS['2xl'],
-    maxHeight: '70%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.borderZinc,
-  },
-  modalTitle: {
-    fontSize: FONT_SIZE.lg,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  modalScroll: {
-    paddingHorizontal: SPACING.md,
-  },
-  modalOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.borderZinc,
-  },
-  modalOptionSelected: {
-    backgroundColor: COLORS.zinc50,
-  },
-  modalOptionText: {
-    fontSize: FONT_SIZE.md,
-    color: COLORS.text,
-    flex: 1,
-  },
-  modalOptionTextSelected: {
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
 });

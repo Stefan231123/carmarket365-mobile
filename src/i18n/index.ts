@@ -24,5 +24,5 @@ export const LANGUAGE_OPTIONS: { code: SupportedLanguage; label: string; flag: s
 export const LOCALE_MAP: Record<SupportedLanguage, string> = {
   mk: 'mk-MK',
   sq: 'sq-AL',
-  en: 'en-US',
+  en: 'en-GB',
 };

@@ -10,6 +10,7 @@ import { COLORS } from '../src/constants/theme';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import { SplashScreen } from '../src/components/SplashScreen';
 import { OnboardingScreen } from '../src/components/OnboardingScreen';
+import { CloseButton } from '../src/components/CloseButton';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 
 // A link that opens the app from closed still gets a back button to the home screen.
@@ -152,6 +153,7 @@ function AppStack() {
             presentation: 'modal',
             headerStyle: { backgroundColor: COLORS.white },
             headerTintColor: COLORS.text,
+            headerLeft: () => <CloseButton />,
           }}
         />
         <Stack.Screen
@@ -161,6 +163,7 @@ function AppStack() {
             presentation: 'modal',
             headerStyle: { backgroundColor: COLORS.white },
             headerTintColor: COLORS.text,
+            headerLeft: () => <CloseButton />,
           }}
         />
       </Stack>

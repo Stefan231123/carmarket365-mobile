@@ -8,6 +8,11 @@ export default {
     userInterfaceStyle: 'light',
     newArchEnabled: true,
     scheme: 'carmarket365',
+    // The texts of the iPhone permission questions; English is in the plugins below.
+    locales: {
+      mk: './locales/mk.json',
+      sq: './locales/sq.json',
+    },
     splash: {
       image: './assets/splash-icon.png',
       resizeMode: 'contain',
@@ -21,6 +26,7 @@ export default {
       // needed here. They don't need to match across platforms.
       bundleIdentifier: 'com.carmarket365.app',
       infoPlist: {
+        CFBundleAllowMixedLocalizations: true,
         // Only standard HTTPS/TLS is used (API calls, auth) -- exempt from US
         // export compliance documentation requirements.
         ITSAppUsesNonExemptEncryption: false,
@@ -139,7 +145,7 @@ export default {
         {
           // "When in use" only -- the app never uses background location.
           locationWhenInUsePermission:
-            'CarMarket365 uses your location to show cars listed near you and to auto-fill your city when you post a listing.',
+            'CarMarket365 uses your location to show cars listed near you.',
         },
       ],
       [

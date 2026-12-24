@@ -2,6 +2,7 @@ export type SupportedLanguage = 'mk' | 'sq' | 'en';
 
 export interface MobileTranslations {
   common: {
+    close: string;
     loading: string;
     error: string;
     success: string;
@@ -38,6 +39,7 @@ export interface MobileTranslations {
     splashTagline: string;
     removeSaved: string;
     saveCar: string;
+    noMatches: string;
   };
 
   tabs: {
@@ -49,6 +51,8 @@ export interface MobileTranslations {
     messages: string;
   };
   messages: {
+    buyer: string;
+    seller: string;
     title: string;
     opener: string;
     empty: string;
@@ -97,6 +101,7 @@ export interface MobileTranslations {
     inquiries: string;
     opportunities: string;
     opportunitiesEmpty: string;
+    opportunitiesNeedApproval: string;
   };
 
   home: {
@@ -144,7 +149,10 @@ export interface MobileTranslations {
     filters: string;
     sortBy: string;
     nearMe: string;
+    showAsList: string;
+    showAsGrid: string;
     resultsCount: string;
+    resultsCountOne: string;
     searching: string;
     noCarsFound: string;
     tryAdjusting: string;
@@ -245,6 +253,7 @@ export interface MobileTranslations {
   sellerProfile: {
     allListings: string;
     listingsCount: string;
+    listingsCountOne: string;
     noListings: string;
     privateSeller: string;
     memberSince: string;
@@ -258,6 +267,7 @@ export interface MobileTranslations {
     tapHeartHint: string;
     browseCars: string;
     carsCount: string;
+    carsCountOne: string;
     saveFailed: string;
   };
 
@@ -293,7 +303,6 @@ export interface MobileTranslations {
     safetyFeatures: string;
     photos: string;
     contactAndLocation: string;
-    location: string;
     city: string;
     phone: string;
     email: string;
@@ -333,7 +342,6 @@ export interface MobileTranslations {
     variantPlaceholder: string;
     colorPlaceholder: string;
     interiorColorPlaceholder: string;
-    locationPlaceholder: string;
     cityPlaceholder: string;
     phonePlaceholder: string;
     emailContactPlaceholder: string;
@@ -371,18 +379,14 @@ export interface MobileTranslations {
     sold: string;
     markAsSold: string;
     markAsSoldConfirm: string;
+    soldAction: string;
     reactivate: string;
     deleteListing: string;
     deleteConfirm: string;
     cannotBeUndone: string;
     editListing: string;
     listingUpdated: string;
-    renewListing: string;
-    renewConfirm: string;
-    renew: string;
-    renewSuccess: string;
-    expiresToday: string;
-    expiresInDays: string;
+    photosFailed: string;
   };
 
   auth: {
@@ -413,7 +417,7 @@ export interface MobileTranslations {
     accountExists: string;
     somethingWentWrong: string;
     signInFailed: string;
-    passwordPlaceholderRegister: string;
+    passwordRules: string;
     repeatPassword: string;
     continueWithGoogle: string;
     continueWithApple: string;
@@ -432,6 +436,17 @@ export interface MobileTranslations {
     forgotPassword: string;
     enterEmailFirst: string;
     resetEmailSent: string;
+    dealerTaxNumber: string;
+    dealerTaxNumberRequired: string;
+    dealerTaxNumberInvalid: string;
+    agreePrefix: string;
+    agreeAnd: string;
+    agreeTerms: string;
+    agreePrivacy: string;
+    tooManyAttempts: string;
+    accountSuspended: string;
+    wrongCurrentPassword: string;
+    offline: string;
   };
 
   editProfile: {
@@ -476,6 +491,7 @@ export interface MobileTranslations {
     daysAgo: string;
     km: string;
     hp: string;
+    litre: string;
   };
 
   onboarding: {
@@ -494,8 +510,8 @@ export interface MobileTranslations {
     notifications: string;
     marketingEmails: string;
     marketingEmailsDesc: string;
-    smsNotifications: string;
-    smsNotificationsDesc: string;
+    phoneNotifications: string;
+    phoneNotificationsDesc: string;
     preferences: string;
     about: string;
     version: string;

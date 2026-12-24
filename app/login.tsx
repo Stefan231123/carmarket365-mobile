@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/context/AuthContext';
 import { useLanguage } from '../src/context/LanguageContext';
+import { useCloseWhenSignedIn } from '../src/hooks/useCloseWhenSignedIn';
 import { useGoogleAuth } from '../src/hooks/useGoogleAuth';
 import { useAppleAuth } from '../src/hooks/useAppleAuth';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
@@ -15,18 +16,13 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const { login, forgotPassword, isAuthenticated } = useAuth();
+  const { login, forgotPassword } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   const { promptAsync, isLoading: googleLoading, isReady: googleReady } = useGoogleAuth();
   const { promptAsync: promptAppleAsync, isLoading: appleLoading, isReady: appleReady } = useAppleAuth();
 
-  // Navigate back when Google auth completes and user becomes authenticated
-  useEffect(() => {
-    if (isAuthenticated && !googleLoading && !appleLoading) {
-      router.back();
-    }
-  }, [isAuthenticated]);
+  useCloseWhenSignedIn();
 
   const validate = (): boolean => {
     const newErrors: typeof errors = {};
@@ -43,12 +39,12 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await login(email.trim().toLowerCase(), password);
-      router.back();
     } catch (err: any) {
-      const raw = (err?.message || '').replace(/^.*?:\s*/, '').trim();
-      const message = raw.includes('Invalid credentials')
-        ? t.auth.invalidCredentials
-        : (raw || t.auth.somethingWentWrong);
+      const reason = String(err?.message ?? '');
+      const message = reason.includes('Invalid credentials') ? t.auth.invalidCredentials
+        : /too many/i.test(reason) ? t.auth.tooManyAttempts
+        : reason.includes('suspended') ? t.auth.accountSuspended
+        : t.auth.somethingWentWrong;
       Alert.alert(t.auth.loginFailed, message);
     } finally {
       setLoading(false);
@@ -119,6 +115,7 @@ export default function LoginScreen() {
                 onChangeText={(v) => { setEmail(v); setErrors((e) => ({ ...e, email: undefined })); }}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 autoComplete="email"
               />
             </View>

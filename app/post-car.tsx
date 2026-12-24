@@ -9,31 +9,15 @@ import { useMutation, useApolloClient } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
-import { formatEnum, translateEnum } from '../src/utils/formatters';
 import { uploadImageToS3 } from '../src/utils/s3-upload';
 import { useLanguage } from '../src/context/LanguageContext';
-import {
-  CAR_MAKES, POPULAR_MAKE_NAMES, COMMON_FEATURES, COMMON_SAFETY,
-  CAR_MODELS_BY_MAKE,
-  MOTORCYCLE_MAKES_SORTED, POPULAR_MOTORCYCLE_MAKES, MOTORCYCLE_MODELS_BY_MAKE,
-  TRUCK_MAKES_SORTED, POPULAR_TRUCK_MAKES, TRUCK_MODELS_BY_MAKE,
-} from '../src/constants/car-data';
-import { MUNICIPALITIES_MK } from '../src/constants/locations';
-import { VehicleType, FuelType, TransmissionType, CarCondition, DrivetrainType } from '../src/constants/enums';
+import { COMMON_FEATURES, COMMON_SAFETY } from '../src/constants/car-data';
+import { PickerSheet } from '../src/components/PickerSheet';
+import { useListingOptions, ListingPickerField } from '../src/hooks/useListingOptions';
+import { describeError } from '../src/utils/describe-error';
 
-// Preset dropdown values -- mirror what the Search screen already uses so
-// listers and searchers pick from the same vocabulary.
-const YEAR_OPTIONS = (() => {
-  const current = new Date().getFullYear();
-  const years: number[] = [];
-  for (let y = current + 1; y >= 1990; y--) years.push(y);
-  return years;
-})();
-const POWER_OPTIONS = ['50', '75', '100', '150', '200', '250', '300', '400', '500'];
-const ENGINE_SIZE_OPTIONS = ['800', '1000', '1200', '1400', '1600', '1800', '2000', '2500', '3000', '4000', '5000'];
-const DOOR_OPTIONS = ['2', '3', '4', '5'];
-const SEAT_OPTIONS = ['2', '4', '5', '6', '7', '9'];
-const COLOR_KEYS = ['Black', 'White', 'Silver', 'Gray', 'Blue', 'Red', 'Green', 'Brown', 'Yellow', 'Orange', 'Beige', 'Gold'];
+/** Pickers that may be left empty. */
+const OPTIONAL_PICKERS: ListingPickerField[] = ['drivetrain', 'engineSize', 'color', 'interiorColor', 'doors', 'seats'];
 
 const CREATE_CAR = gql`
   mutation CreateCar($input: CreateCarInput!) {
@@ -83,7 +67,6 @@ interface CarFormData {
   contactPhone: string;
   contactEmail: string;
   location: string;
-  city: string;
   priceNegotiable: boolean;
   acceptsTradeIn: boolean;
   allowTestDrive: boolean;
@@ -99,14 +82,13 @@ export default function PostCarScreen() {
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
-  const [pickerVisible, setPickerVisible] = useState(false);
-  const [pickerField, setPickerField] = useState('');
+  const [pickerField, setPickerField] = useState<ListingPickerField | null>(null);
   const [form, setForm] = useState<CarFormData>({
     make: '', model: '', variant: '', year: '', price: '', mileage: '',
     condition: 'USED', vehicleType: 'CAR', fuelType: '', transmission: '',
     drivetrain: '', engineSize: '', horsePower: '', color: '', interiorColor: '',
     doors: '', seats: '', description: '', features: [], safetyFeatures: [],
-    contactPhone: '', contactEmail: '', location: '', city: '',
+    contactPhone: '', contactEmail: '', location: '',
     priceNegotiable: false, acceptsTradeIn: false, allowTestDrive: false,
   });
 
@@ -116,8 +98,10 @@ export default function PostCarScreen() {
   const [uploadProgress, setUploadProgress] = useState<string>('');
 
   const updateForm = (field: keyof CarFormData, value: string | boolean | string[]) => {
-    // Digits only, so "128.000" or "128,000" isn't read as 128 on submit.
-    if (field === 'mileage' && typeof value === 'string') value = value.replace(/\D/g, '');
+    // Digits only, so "15.000" or "15,000" isn't read as 15 on submit.
+    if ((field === 'mileage' || field === 'price' || field === 'horsePower') && typeof value === 'string') {
+      value = value.replace(/\D/g, '');
+    }
     setForm((f) => {
       // When vehicle type changes between car/motorcycle/truck modes,
       // reset make and model so stale brands are not carried over
@@ -198,7 +182,7 @@ export default function PostCarScreen() {
       if (!form.transmission) { Alert.alert(t.common.required, t.post.selectTransmissionAlert); return false; }
     }
     if (step === 3) {
-      if (!form.location.trim()) { Alert.alert(t.common.required, t.post.enterLocationAlert); return false; }
+      if (!form.location) { Alert.alert(t.common.required, t.post.enterLocationAlert); return false; }
       if (images.length === 0) { Alert.alert(t.common.required, t.post.atLeastOneImage); return false; }
     }
     return true;
@@ -225,7 +209,8 @@ export default function PostCarScreen() {
         vehicleType: form.vehicleType,
         fuelType: form.fuelType,
         transmission: form.transmission,
-        location: form.location.trim(),
+        location: form.location,
+        city: form.location,
         features: form.features,
         safetyFeatures: form.safetyFeatures,
         priceNegotiable: form.priceNegotiable,
@@ -245,7 +230,6 @@ export default function PostCarScreen() {
       if (form.description.trim()) input.description = form.description.trim();
       if (form.contactPhone.trim()) input.contactPhone = form.contactPhone.trim();
       if (form.contactEmail.trim()) input.contactEmail = form.contactEmail.trim();
-      if (form.city.trim()) input.city = form.city.trim();
 
       setUploadProgress(t.post.creatingListing);
       const { data } = await createCar({ variables: { input } });
@@ -289,86 +273,16 @@ export default function PostCarScreen() {
         { text: t.common.ok, onPress: () => router.back() },
       ]);
     } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || t.auth.somethingWentWrong);
+      Alert.alert(t.common.error, describeError(err, t));
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Detect current vehicle mode — drives make/model data sources
-  const isMotorcycle = form.vehicleType === VehicleType.MOTORCYCLE;
-  const isTruck = form.vehicleType === VehicleType.TRUCK;
+  const { getOptions, labelFor, popularMakeCount, titles } = useListingOptions(form);
 
-  const getPickerOptions = (field: string = pickerField): { label: string; value: string }[] => {
-    switch (field) {
-      case 'make':
-        // Use the correct brand list for the selected vehicle type
-        return isMotorcycle
-          ? MOTORCYCLE_MAKES_SORTED.map((m) => ({ label: m, value: m }))
-          : isTruck
-            ? TRUCK_MAKES_SORTED.map((m) => ({ label: m, value: m }))
-            : CAR_MAKES.map((m) => ({ label: m, value: m }));
-      case 'model': {
-        // Filter to the models for the currently-selected make, using the
-        // right dataset per vehicle type.
-        if (!form.make) return [];
-        const modelsMap = isMotorcycle
-          ? MOTORCYCLE_MODELS_BY_MAKE
-          : isTruck
-            ? TRUCK_MODELS_BY_MAKE
-            : CAR_MODELS_BY_MAKE;
-        return (modelsMap[form.make] ?? []).map((m) => ({ label: m, value: m }));
-      }
-      case 'vehicleType': return Object.values(VehicleType).map((v) => ({ label: translateEnum('vehicleTypes', v, t.enums), value: v }));
-      case 'condition': return Object.values(CarCondition).map((v) => ({ label: translateEnum('conditions', v, t.enums), value: v }));
-      case 'fuelType': return Object.values(FuelType).map((v) => ({ label: translateEnum('fuelTypes', v, t.enums), value: v }));
-      // CVT and 4-Wheel Drive are excluded from new listings (matches the
-      // website's SellCar form) -- AWD already covers 4x4, and CVT wasn't a
-      // real option sellers picked. Both stay in the enum + translateEnum so
-      // existing listings that already have these values still display them
-      // correctly in search filters / car detail / edit screens.
-      case 'transmission': return Object.values(TransmissionType)
-        .filter((v) => v !== TransmissionType.CVT)
-        .map((v) => ({ label: translateEnum('transmissions', v, t.enums), value: v }));
-      case 'drivetrain': return Object.values(DrivetrainType)
-        .filter((v) => v !== DrivetrainType.FOUR_WD)
-        .map((v) => ({ label: translateEnum('drivetrains', v, t.enums), value: v }));
-      case 'year': return YEAR_OPTIONS.map((y) => ({ label: String(y), value: String(y) }));
-      case 'horsePower': return POWER_OPTIONS.map((v) => ({ label: `${v} HP`, value: v }));
-      case 'engineSize': return ENGINE_SIZE_OPTIONS.map((v) => ({ label: `${(Number(v) / 1000).toFixed(1)} L`, value: v }));
-      case 'doors': return DOOR_OPTIONS.map((v) => ({ label: v, value: v }));
-      case 'seats': return SEAT_OPTIONS.map((v) => ({ label: v === '9' ? '9+' : v, value: v }));
-      case 'color':
-      case 'interiorColor':
-        return COLOR_KEYS.map((c) => ({ label: (t.enums.colors as Record<string, string>)?.[c.toLowerCase()] || c, value: c }));
-      case 'city': return MUNICIPALITIES_MK.map((m) => ({ label: m.label, value: m.value }));
-      default: return [];
-    }
-  };
-
-  const renderPickerButton = (label: string, field: keyof CarFormData, placeholder: string) => {
-    const enumMap: Record<string, 'vehicleTypes' | 'conditions' | 'fuelTypes' | 'transmissions' | 'drivetrains'> = {
-      vehicleType: 'vehicleTypes', condition: 'conditions', fuelType: 'fuelTypes',
-      transmission: 'transmissions', drivetrain: 'drivetrains',
-    };
-    const cat = enumMap[field];
-    // For preset-value pickers (engineSize, horsePower, seats, color)
-    // the stored value is the raw number/key but the *display* uses the
-    // formatted option label ("2.0 L", "150 HP", etc.). Re-derive from
-    // the option list for this field so what the user sees matches what
-    // they picked.
-    const raw = form[field] ? String(form[field]) : '';
-    let displayVal = placeholder;
-    if (raw) {
-      if (cat) {
-        displayVal = translateEnum(cat, raw, t.enums);
-      } else {
-        const opt = getPickerOptions(field as string).find((o) => o.value === raw);
-        displayVal = opt?.label ?? raw;
-      }
-    }
-    // Model picker only makes sense after a make is picked (its options come
-    // from a per-make lookup); disable it visually and functionally otherwise.
+  const renderPickerButton = (label: string, field: ListingPickerField, placeholder: string) => {
+    // The models on offer depend on the make.
     const disabled = field === 'model' && !form.make;
     return (
       <View style={styles.inputGroup}>
@@ -376,10 +290,13 @@ export default function PostCarScreen() {
         <Pressable
           style={[styles.selectButton, disabled && { opacity: 0.5 }]}
           disabled={disabled}
-          onPress={() => { setPickerField(field); setPickerVisible(true); }}
+          onPress={() => setPickerField(field)}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityValue={{ text: form[field] ? labelFor(field, form[field]) : placeholder }}
         >
           <Text style={form[field] ? styles.selectText : styles.selectPlaceholder}>
-            {displayVal}
+            {form[field] ? labelFor(field, form[field]) : placeholder}
           </Text>
           <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
         </Pressable>
@@ -453,8 +370,8 @@ export default function PostCarScreen() {
             )}
             {renderInput(t.post.variant, 'variant', { placeholder: t.post.variantPlaceholder })}
             {renderPickerButton(t.post.year + ' *', 'year', '2020')}
-            {renderInput(t.post.price, 'price', { placeholder: '15000', keyboardType: 'numeric', required: true })}
-            {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'number-pad' })}
+            {renderInput(t.post.price, 'price', { placeholder: '15000', keyboardType: 'number-pad', required: true })}
+            {renderInput(t.post.mileage, 'mileage', { placeholder: '50000', keyboardType: 'number-pad', required: form.condition !== 'NEW' })}
             {renderPickerButton(t.post.condition + ' *', 'condition', t.post.selectCondition)}
             {renderPickerButton(t.post.vehicleType + ' *', 'vehicleType', t.post.selectType)}
           </View>
@@ -466,8 +383,8 @@ export default function PostCarScreen() {
             {renderPickerButton(t.post.fuelType + ' *', 'fuelType', t.post.selectFuelType)}
             {renderPickerButton(t.post.transmission + ' *', 'transmission', t.post.selectTransmission)}
             {renderPickerButton(t.post.drivetrain, 'drivetrain', t.post.selectDrivetrain)}
-            {renderPickerButton(t.post.engineSize, 'engineSize', '2.0 L')}
-            {renderPickerButton(t.post.horsepower, 'horsePower', '150 HP')}
+            {renderPickerButton(t.post.engineSize, 'engineSize', `2.0 ${t.formatters.litre}`)}
+            {renderInput(t.post.horsepower, 'horsePower', { placeholder: '150', keyboardType: 'number-pad' })}
             {renderPickerButton(t.post.color, 'color', t.post.colorPlaceholder)}
             {renderPickerButton(t.post.interiorColor, 'interiorColor', t.post.interiorColorPlaceholder)}
             {renderPickerButton(t.post.doors, 'doors', '4')}
@@ -544,8 +461,7 @@ export default function PostCarScreen() {
             </View>
 
             <Text style={styles.sectionTitle}>{t.post.contactAndLocation}</Text>
-            {renderInput(t.post.location + ' *', 'location', { placeholder: t.post.locationPlaceholder, required: true })}
-            {renderPickerButton(t.post.city, 'city', t.post.cityPlaceholder)}
+            {renderPickerButton(t.post.city + ' *', 'location', t.post.cityPlaceholder)}
             {renderInput(t.post.phone, 'contactPhone', { placeholder: t.post.phonePlaceholder, keyboardType: 'phone-pad' })}
             {renderInput(t.post.email, 'contactEmail', { placeholder: t.post.emailContactPlaceholder, keyboardType: 'email-address' })}
 
@@ -591,61 +507,16 @@ export default function PostCarScreen() {
         )}
       </View>
 
-      {/* Picker Overlay */}
-      {pickerVisible && (
-        <View style={StyleSheet.absoluteFill}>
-          <Pressable style={styles.overlay} onPress={() => setPickerVisible(false)} />
-          <View style={styles.pickerModal}>
-            <View style={styles.pickerHeader}>
-              <Text style={styles.pickerTitle}>{(() => {
-                const pickerTitleMap: Record<string, string> = {
-                  make: t.post.make, model: t.post.model, vehicleType: t.post.vehicleType, condition: t.post.condition,
-                  fuelType: t.post.fuelType, transmission: t.post.transmission, drivetrain: t.post.drivetrain,
-                  year: t.post.year, horsePower: t.post.horsepower,
-                  engineSize: t.post.engineSize, color: t.post.color, interiorColor: t.post.interiorColor,
-                  doors: t.post.doors, seats: t.post.seats, city: t.post.city,
-                };
-                return pickerTitleMap[pickerField] || formatEnum(pickerField);
-              })()}</Text>
-              <Pressable onPress={() => setPickerVisible(false)} style={styles.pickerCloseBtn}>
-                <Ionicons name="close" size={20} color={COLORS.text} />
-              </Pressable>
-            </View>
-            <ScrollView style={styles.pickerList}>
-              {getPickerOptions().map((opt, idx) => (
-                <React.Fragment key={opt.value}>
-                  {pickerField === 'make' && idx === (
-                    isMotorcycle
-                      ? POPULAR_MOTORCYCLE_MAKES.length
-                      : isTruck
-                        ? POPULAR_TRUCK_MAKES.length
-                        : POPULAR_MAKE_NAMES.length
-                  ) && (
-                    <View style={{ height: 1, backgroundColor: '#e0e0e0', marginVertical: 8 }} />
-                  )}
-                  <Pressable
-                    style={styles.pickerItem}
-                    onPress={() => {
-                      updateForm(pickerField as keyof CarFormData, opt.value);
-                      setPickerVisible(false);
-                    }}
-                  >
-                    <Text style={[
-                      styles.pickerItemText,
-                      form[pickerField as keyof CarFormData] === opt.value && styles.pickerItemSelected,
-                    ]}>
-                      {opt.label}
-                    </Text>
-                    {form[pickerField as keyof CarFormData] === opt.value && (
-                      <Ionicons name="checkmark" size={20} color={COLORS.primary} />
-                    )}
-                  </Pressable>
-                </React.Fragment>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      )}
+      <PickerSheet
+        visible={pickerField !== null}
+        title={pickerField ? titles[pickerField] : ''}
+        options={pickerField ? getOptions(pickerField) : []}
+        selected={pickerField ? form[pickerField] : ''}
+        onSelect={(value) => pickerField && updateForm(pickerField, value)}
+        onClear={pickerField && OPTIONAL_PICKERS.includes(pickerField) ? () => updateForm(pickerField, '') : undefined}
+        onClose={() => setPickerField(null)}
+        separatorAfter={pickerField === 'make' ? popularMakeCount : undefined}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -790,26 +661,4 @@ const styles = StyleSheet.create({
   submitProgressText: { color: COLORS.white, fontSize: FONT_SIZE.xs },
 
   // Picker
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
-  pickerModal: {
-    position: 'absolute', bottom: 0, left: 0, right: 0, maxHeight: '60%',
-    backgroundColor: COLORS.white, borderTopLeftRadius: BORDER_RADIUS['2xl'], borderTopRightRadius: BORDER_RADIUS['2xl'],
-  },
-  pickerHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.borderZinc,
-  },
-  pickerTitle: { fontSize: FONT_SIZE.lg, fontWeight: '500', color: COLORS.text },
-  pickerCloseBtn: {
-    width: 32, height: 32, borderRadius: BORDER_RADIUS.full,
-    backgroundColor: COLORS.zinc100, alignItems: 'center', justifyContent: 'center',
-  },
-  pickerList: { maxHeight: 400 },
-  pickerItem: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 14, paddingHorizontal: SPACING.md,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.borderZinc,
-  },
-  pickerItemText: { fontSize: FONT_SIZE.md, color: COLORS.text },
-  pickerItemSelected: { color: COLORS.primary, fontWeight: '600' },
 });

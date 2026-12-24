@@ -4,6 +4,7 @@ import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../constants/theme';
 import { formatPrice, formatMileage, translateEnum } from '../utils/formatters';
 import { Car } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useLocationName } from '../hooks/useLocationName';
 import { LOCALE_MAP } from '../i18n';
 
 function getMainImage(images: Car['images']): string | null {
@@ -27,6 +28,7 @@ interface CarCardProps {
 
 export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }: CarCardProps) {
   const { t, language } = useLanguage();
+  const locationName = useLocationName();
   const imageUrl = getMainImage(car.images);
   const isDealer = car.seller?.role === 'DEALER';
   const locale = LOCALE_MAP[language];
@@ -106,7 +108,7 @@ export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }
           {car.location && (
             <View style={styles.sugLocationRow}>
               <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />
-              <Text style={styles.sugLocationText} numberOfLines={1}>{car.location}</Text>
+              <Text style={styles.sugLocationText} numberOfLines={1}>{locationName(car.location)}</Text>
             </View>
           )}
         </View>
@@ -163,7 +165,7 @@ export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }
           {car.location && (
             <View style={styles.locationRow}>
               <Ionicons name="location-outline" size={13} color={COLORS.specLocation} />
-              <Text style={styles.locationText} numberOfLines={1}>{car.location}</Text>
+              <Text style={styles.locationText} numberOfLines={1}>{locationName(car.location)}</Text>
             </View>
           )}
           <Text style={styles.listPrice}>{formatPrice(car.price)}</Text>
@@ -221,7 +223,7 @@ export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }
         )}
       </View>
       <View style={styles.cardContent}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
+        <Text style={styles.cardTitle} numberOfLines={2}>
           {car.year} {car.make} {car.model}
         </Text>
         {isDealer && car.seller?.dealerName && (
@@ -250,7 +252,7 @@ export function CarCard({ car, onPress, layout = 'grid', isSaved, onToggleSave }
         {car.location && (
           <View style={styles.locationRow}>
             <Ionicons name="location-outline" size={13} color={COLORS.specLocation} />
-            <Text style={styles.locationText} numberOfLines={1}>{car.location}</Text>
+            <Text style={styles.locationText} numberOfLines={1}>{locationName(car.location)}</Text>
           </View>
         )}
         {/* Action buttons */}
@@ -382,18 +384,17 @@ const styles = StyleSheet.create({
   specGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    columnGap: 12,
+    rowGap: 8,
   },
   specRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    width: '47%',
   },
   specText: {
     fontSize: FONT_SIZE.sm,
     color: COLORS.textSecondary,
-    flex: 1,
   },
   locationRow: {
     flexDirection: 'row',

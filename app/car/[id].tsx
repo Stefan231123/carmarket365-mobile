@@ -11,6 +11,7 @@ import { formatPrice, formatMileage, formatEnum, formatEngineSize, translateEnum
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useSavedCarIds, useToggleSave } from '../../src/hooks/useSaveCar';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { useLocationName } from '../../src/hooks/useLocationName';
 import { useAuth } from '../../src/context/AuthContext';
 import { LOCALE_MAP } from '../../src/i18n';
 import { CarCard } from '../../src/components/CarCard';
@@ -134,6 +135,7 @@ export default function CarDetailScreen() {
   const isSaved = savedIds.includes(id);
   const [activeTab, setActiveTab] = useState<'overview' | 'features' | 'history'>('overview');
   const { t, language } = useLanguage();
+  const locationName = useLocationName();
   const locale = LOCALE_MAP[language];
   const [fullscreenVisible, setFullscreenVisible] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -302,7 +304,7 @@ export default function CarDetailScreen() {
           </Text>
           <View style={styles.locationRow}>
             <Ionicons name="location-outline" size={14} color={COLORS.specLocation} />
-            <Text style={styles.locationText}>{car.location}{car.city ? `, ${car.city}` : ''}</Text>
+            <Text style={styles.locationText}>{[...new Set([locationName(car.location), locationName(car.city)])].filter(Boolean).join(', ')}</Text>
           </View>
 
           {/* View & Favorite counts */}
@@ -421,8 +423,7 @@ export default function CarDetailScreen() {
                 <DetailRow icon="shield-checkmark-outline" iconColor={COLORS.textMuted} label={t.carDetail.condition} value={translateEnum('conditions', car.condition, t.enums)} />
                 <DetailRow icon="color-palette-outline" iconColor={COLORS.textMuted} label={t.carDetail.color} value={car.color ? translateEnum('colors', car.color, t.enums) : undefined} />
                 <DetailRow icon="color-palette-outline" iconColor={COLORS.textMuted} label={t.carDetail.interior} value={car.interiorColor ? translateEnum('colors', car.interiorColor, t.enums) : undefined} />
-                <DetailRow icon="cube-outline" iconColor={COLORS.textMuted} label={t.carDetail.bodyType} value={car.vehicleType ? translateEnum('bodyTypes', car.vehicleType, t.enums) : undefined} />
-                <DetailRow icon="hardware-chip-outline" iconColor={COLORS.textMuted} label={t.carDetail.engine} value={car.engineSize ? formatEngineSize(car.engineSize) : undefined} />
+                <DetailRow icon="hardware-chip-outline" iconColor={COLORS.textMuted} label={t.carDetail.engine} value={car.engineSize ? formatEngineSize(car.engineSize, t.formatters.litre) : undefined} />
                 <DetailRow icon="flash-outline" iconColor={COLORS.textMuted} label={t.carDetail.power} value={car.horsePower ? `${car.horsePower} ${t.formatters.hp}` : undefined} />
                 <DetailRow icon="git-branch-outline" iconColor={COLORS.textMuted} label={t.carDetail.drivetrain} value={car.drivetrain ? translateEnum('drivetrains', car.drivetrain, t.enums) : undefined} />
                 <DetailRow icon="enter-outline" iconColor={COLORS.textMuted} label={t.carDetail.doors} value={car.doors} />
@@ -554,7 +555,7 @@ export default function CarDetailScreen() {
               {car.seller?.dealerCity && (
                 <View style={styles.sellerLocationRow}>
                   <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />
-                  <Text style={styles.sellerLocationText}>{car.seller.dealerCity}</Text>
+                  <Text style={styles.sellerLocationText}>{locationName(car.seller.dealerCity)}</Text>
                 </View>
               )}
             </View>

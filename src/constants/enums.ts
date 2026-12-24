@@ -33,8 +33,8 @@ export enum TransmissionType {
 
 export enum CarCondition {
   NEW = 'NEW',
-  USED = 'USED',
   CERTIFIED = 'CERTIFIED',
+  USED = 'USED',
   DAMAGED = 'DAMAGED',
 }
 

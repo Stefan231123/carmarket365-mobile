@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "CarMarket365 përdor vendndodhjen tuaj për të shfaqur makina pranë jush.",
+    "NSPhotoLibraryUsageDescription": "CarMarket365 kërkon qasje te fotot që të shtoni pamje në shpallje dhe një foto profili.",
+    "NSCameraUsageDescription": "CarMarket365 kërkon qasje te kamera që të fotografoni makinat për shpalljet tuaja.",
+    "NSFaceIDUsageDescription": "CarMarket365 përdor Face ID që të kyçeni shpejt dhe në mënyrë të sigurt pa e shkruar sërish fjalëkalimin."
+  }
+}

@@ -5,6 +5,8 @@ import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../src/context/LanguageContext';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
+import { useLocationName } from '../src/hooks/useLocationName';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
 
 const GET_APPROVED_DEALERS = gql`
@@ -40,9 +42,11 @@ function displayName(d: Dealer): string {
 export default function DealersScreen() {
   const router = useRouter();
   const { t } = useLanguage();
+  const locationName = useLocationName();
   const { data, loading, refetch } = useQuery<{ getApprovedDealers: Dealer[] }>(GET_APPROVED_DEALERS, {
     fetchPolicy: 'cache-and-network',
   });
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
 
   const dealers = data?.getApprovedDealers ?? [];
 
@@ -52,7 +56,7 @@ export default function DealersScreen() {
       data={dealers}
       keyExtractor={(d) => d.id}
       contentContainerStyle={dealers.length === 0 ? styles.grow : undefined}
-      refreshControl={<RefreshControl refreshing={loading && dealers.length > 0} onRefresh={() => refetch()} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       ListEmptyComponent={
         loading ? (
           <View style={styles.center}><ActivityIndicator color={COLORS.primary} /></View>
@@ -64,7 +68,7 @@ export default function DealersScreen() {
         )
       }
       renderItem={({ item }) => {
-        const location = [item.dealerCity, item.dealerCountry].filter(Boolean).join(', ');
+        const location = [locationName(item.dealerCity), item.dealerCountry].filter(Boolean).join(', ');
         return (
           <Pressable style={styles.card} onPress={() => router.push(`/seller/${item.id}`)}>
             <View style={styles.logo}>

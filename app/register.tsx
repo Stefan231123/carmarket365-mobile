@@ -1,10 +1,14 @@
-import { useState, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView, Switch, Image } from 'react-native';
+import { useState } from 'react';
+import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/context/AuthContext';
 import { useLanguage } from '../src/context/LanguageContext';
+import { useCloseWhenSignedIn } from '../src/hooks/useCloseWhenSignedIn';
+import { useWebPage } from '../src/hooks/useWebPage';
+import { Toggle } from '../src/components/Toggle';
+import { isValidDealerTaxNumber, normalizeTaxNumber } from '../src/utils/dealer-tax-number';
 import { useGoogleAuth } from '../src/hooks/useGoogleAuth';
 import { useAppleAuth } from '../src/hooks/useAppleAuth';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../src/constants/theme';
@@ -19,22 +23,19 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [isDealer, setIsDealer] = useState(false);
   const [dealerName, setDealerName] = useState('');
+  const [dealerTaxNumber, setDealerTaxNumber] = useState('');
   const [dealerAddress, setDealerAddress] = useState('');
   const [dealerCity, setDealerCity] = useState('');
   const [dealerPhone, setDealerPhone] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const { register, isAuthenticated } = useAuth();
+  const { register } = useAuth();
   const { t } = useLanguage();
   const router = useRouter();
   const { promptAsync, isLoading: googleLoading, isReady: googleReady } = useGoogleAuth();
   const { promptAsync: promptAppleAsync, isLoading: appleLoading, isReady: appleReady } = useAppleAuth();
 
-  // Navigate back when Google auth completes and user becomes authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      router.back();
-    }
-  }, [isAuthenticated]);
+  const openPage = useWebPage();
+  useCloseWhenSignedIn();
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -49,7 +50,11 @@ export default function RegisterScreen() {
 
     if (password !== confirmPassword) newErrors.confirmPassword = t.auth.passwordsNoMatch;
 
-    if (isDealer && !dealerName.trim()) newErrors.dealerName = t.auth.dealerNameRequired;
+    if (isDealer) {
+      if (!dealerName.trim()) newErrors.dealerName = t.auth.dealerNameRequired;
+      if (!dealerTaxNumber.trim()) newErrors.dealerTaxNumber = t.auth.dealerTaxNumberRequired;
+      else if (!isValidDealerTaxNumber(dealerTaxNumber)) newErrors.dealerTaxNumber = t.auth.dealerTaxNumberInvalid;
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -62,15 +67,16 @@ export default function RegisterScreen() {
       const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ') || undefined;
       const dealerInfo = isDealer ? {
         dealerName: dealerName.trim(),
+        dealerBusinessNumber: normalizeTaxNumber(dealerTaxNumber),
         dealerAddress: dealerAddress.trim() || undefined,
         dealerCity: dealerCity.trim() || undefined,
         dealerPhoneNumber: dealerPhone.trim() || undefined,
       } : undefined;
       await register(email.trim().toLowerCase(), password, name, dealerInfo);
-      router.back();
     } catch (err: any) {
       const message = err?.message?.includes('already exists')
         ? t.auth.accountExists
+        : /too many/i.test(err?.message ?? '') ? t.auth.tooManyAttempts
         : t.auth.somethingWentWrong;
       Alert.alert(t.auth.registrationFailed, message);
     } finally {
@@ -154,6 +160,7 @@ export default function RegisterScreen() {
                 onChangeText={(v) => { setEmail(v); clearError('email'); }}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 autoComplete="email"
               />
             </View>
@@ -166,7 +173,7 @@ export default function RegisterScreen() {
               <Ionicons name="lock-closed-outline" size={16} color={COLORS.textMuted} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder={t.auth.passwordPlaceholderRegister}
+                placeholder={t.auth.password}
                 placeholderTextColor={COLORS.textMuted}
                 value={password}
                 onChangeText={(v) => { setPassword(v); clearError('password'); }}
@@ -177,7 +184,7 @@ export default function RegisterScreen() {
                 <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={16} color={COLORS.textMuted} />
               </Pressable>
             </View>
-            {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
+            <Text style={errors.password ? styles.errorText : styles.hint}>{errors.password || t.auth.passwordRules}</Text>
           </View>
 
           <View style={styles.inputGroup}>
@@ -197,18 +204,19 @@ export default function RegisterScreen() {
           </View>
 
           {/* Dealer Toggle */}
-          <View style={styles.dealerToggleRow}>
+          <Pressable
+            style={styles.dealerToggleRow}
+            onPress={() => setIsDealer((on) => !on)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isDealer }}
+            accessibilityLabel={t.auth.registerAsDealer}
+          >
             <View style={styles.dealerToggleLabel}>
               <Ionicons name="storefront-outline" size={18} color={COLORS.textMuted} />
               <Text style={styles.dealerToggleText}>{t.auth.registerAsDealer}</Text>
             </View>
-            <Switch
-              value={isDealer}
-              onValueChange={setIsDealer}
-              trackColor={{ false: COLORS.zinc200, true: COLORS.primary }}
-              thumbColor={COLORS.white}
-            />
-          </View>
+            <Toggle value={isDealer} />
+          </Pressable>
 
           {/* Dealer Fields */}
           {isDealer && (
@@ -228,6 +236,23 @@ export default function RegisterScreen() {
                   />
                 </View>
                 {errors.dealerName && <Text style={styles.errorText}>{errors.dealerName}</Text>}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>{t.auth.dealerTaxNumber} *</Text>
+                <View style={[styles.inputWrapper, errors.dealerTaxNumber && styles.inputError]}>
+                  <Ionicons name="receipt-outline" size={16} color={COLORS.textMuted} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="MK1234567890123"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={dealerTaxNumber}
+                    onChangeText={(v) => { setDealerTaxNumber(v); clearError('dealerTaxNumber'); }}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                  />
+                </View>
+                {errors.dealerTaxNumber && <Text style={styles.errorText}>{errors.dealerTaxNumber}</Text>}
               </View>
 
               <View style={styles.inputGroup}>
@@ -274,6 +299,18 @@ export default function RegisterScreen() {
               </View>
             </View>
           )}
+
+          <Text style={styles.legalText}>
+            {t.auth.agreePrefix}{' '}
+            <Text style={styles.legalLink} accessibilityRole="link" onPress={() => openPage('/terms-of-service', t.more.terms)}>
+              {t.auth.agreeTerms}
+            </Text>
+            {' '}{t.auth.agreeAnd}{' '}
+            <Text style={styles.legalLink} accessibilityRole="link" onPress={() => openPage('/privacy-policy', t.more.privacy)}>
+              {t.auth.agreePrivacy}
+            </Text>
+            .
+          </Text>
 
           <Pressable
             style={[styles.button, loading && styles.buttonDisabled]}
@@ -419,6 +456,11 @@ const styles = StyleSheet.create({
     height: '100%',
     justifyContent: 'center',
   },
+  hint: {
+    color: COLORS.textMuted,
+    fontSize: FONT_SIZE.xs,
+    marginLeft: 4,
+  },
   errorText: {
     color: COLORS.error,
     fontSize: FONT_SIZE.xs,
@@ -503,10 +545,13 @@ const styles = StyleSheet.create({
   },
   dealerSection: {
     gap: SPACING.sm,
-    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.borderZinc,
     borderRadius: BORDER_RADIUS.xl,
     padding: SPACING.md,
   },
+  legalText: { fontSize: FONT_SIZE.xs, lineHeight: 18, color: COLORS.textMuted, textAlign: 'center' },
+  legalLink: { color: COLORS.primary, textDecorationLine: 'underline' },
   dealerSectionTitle: {
     fontSize: FONT_SIZE.sm,
     fontWeight: '600',

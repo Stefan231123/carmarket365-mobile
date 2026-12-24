@@ -2,15 +2,23 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import * as SecureStore from 'expo-secure-store';
 import { gql } from '@apollo/client';
 import { useMutation, useApolloClient } from '@apollo/client/react';
-import { setAuthErrorHandler } from '../graphql/client';
+import { clearSession, isAuthError, setAuthErrorHandler } from '../graphql/client';
 import { User } from '../types';
+
+export interface DealerInfo {
+  dealerName: string;
+  dealerBusinessNumber?: string;
+  dealerAddress?: string;
+  dealerCity?: string;
+  dealerPhoneNumber?: string;
+}
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name?: string, dealerInfo?: { dealerName: string; dealerAddress?: string; dealerCity?: string; dealerPhoneNumber?: string }) => Promise<void>;
+  register: (email: string, password: string, name?: string, dealerInfo?: DealerInfo) => Promise<void>;
   socialLogin: (provider: string, token: string, email: string, name?: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -70,9 +78,11 @@ const LOGIN_MUTATION = gql`
   }
 `;
 
+// The whole input goes in one variable, so an optional field reaches the server only
+// when it is filled in. Older servers refuse a request that names a field they lack.
 const REGISTER_MUTATION = gql`
-  mutation Register($email: String!, $password: String!, $name: String, $dealerName: String, $dealerAddress: String, $dealerCity: String, $dealerPhoneNumber: String) {
-    register(input: { email: $email, password: $password, name: $name, dealerName: $dealerName, dealerAddress: $dealerAddress, dealerCity: $dealerCity, dealerPhoneNumber: $dealerPhoneNumber }) {
+  mutation Register($input: RegisterInput!) {
+    register(input: $input) {
       access_token
       user { ${USER_FIELDS} }
     }
@@ -103,15 +113,6 @@ const DELETE_ACCOUNT_MUTATION = gql`
 const LOGOUT_MUTATION = gql`
   mutation Logout {
     logout
-  }
-`;
-
-const REFRESH_TOKEN_MUTATION = gql`
-  mutation RefreshToken($refreshToken: String!) {
-    refreshToken(refreshToken: $refreshToken) {
-      access_token
-      user { ${USER_FIELDS} }
-    }
   }
 `;
 
@@ -178,20 +179,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if ((data as any)?.getCurrentUser) {
         setUser((data as any).getCurrentUser);
       } else {
-        await SecureStore.deleteItemAsync('accessToken');
-        await SecureStore.deleteItemAsync('refreshToken');
-        await SecureStore.deleteItemAsync('userId');
+        await clearSession();
         setUser(null);
       }
-    } catch (err: any) {
+    } catch (err) {
       // Only clear tokens on auth errors — keep session alive through network failures
-      const isAuthError = err?.graphQLErrors?.some(
-        (e: any) => e.extensions?.code === 'UNAUTHENTICATED' || e.extensions?.code === 'FORBIDDEN',
-      );
-      if (isAuthError) {
-        await SecureStore.deleteItemAsync('accessToken');
-        await SecureStore.deleteItemAsync('refreshToken');
-        await SecureStore.deleteItemAsync('userId');
+      if (isAuthError(err)) {
+        await clearSession();
         setUser(null);
       }
       // On network errors, keep existing user state (stale but better than forced logout)
@@ -229,17 +223,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string,
     password: string,
     name?: string,
-    dealerInfo?: { dealerName: string; dealerAddress?: string; dealerCity?: string; dealerPhoneNumber?: string },
+    dealerInfo?: DealerInfo,
   ) => {
     const { data } = await registerMutation({
       variables: {
-        email,
-        password,
-        name: name || undefined,
-        dealerName: dealerInfo?.dealerName || undefined,
-        dealerAddress: dealerInfo?.dealerAddress || undefined,
-        dealerCity: dealerInfo?.dealerCity || undefined,
-        dealerPhoneNumber: dealerInfo?.dealerPhoneNumber || undefined,
+        input: { email, password, name: name || undefined, ...dealerInfo },
       },
     });
 
@@ -275,22 +263,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAccountFn = useCallback(async () => {
     await deleteAccountMutation();
-    await Promise.all([
-      SecureStore.deleteItemAsync('accessToken'),
-      SecureStore.deleteItemAsync('refreshToken'),
-      SecureStore.deleteItemAsync('userId'),
-    ]);
+    await clearSession();
     await client.clearStore();
     setUser(null);
   }, [deleteAccountMutation, client]);
 
   const logout = useCallback(async () => {
     try { await logoutMutation(); } catch { /* clear locally regardless */ }
-    await Promise.all([
-      SecureStore.deleteItemAsync('accessToken'),
-      SecureStore.deleteItemAsync('refreshToken'),
-      SecureStore.deleteItemAsync('userId'),
-    ]);
+    await clearSession();
     await client.clearStore();
     setUser(null);
   }, [client, logoutMutation]);
