@@ -287,6 +287,7 @@ export default function EditListingScreen() {
                   fileSize: uploaded.fileSize,
                   mimeType: uploaded.mimeType,
                   sortOrder: startOrder + i,
+                  addWatermark: true,
                 },
               },
             });
