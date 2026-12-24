@@ -251,6 +251,7 @@ export default function PostCarScreen() {
                   fileSize: uploaded.fileSize,
                   mimeType: uploaded.mimeType,
                   sortOrder: i,
+                  addWatermark: true,
                 },
               },
             });
